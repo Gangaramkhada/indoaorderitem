@@ -1,0 +1,1663 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Stock Order Form</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'media',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Ensure 16px font on inputs to prevent mobile browser auto-zoom (e.g. Samsung A37) */
+    input.order-input {
+      font-size: 16px;
+      min-height: 44px;
+    }
+    /* Smooth safe-area handling for sticky bottom bar on Android/iOS */
+    .safe-bottom {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+    .safe-top {
+      padding-top: max(0.75rem, env(safe-area-inset-top));
+    }
+    /* Subtle highlight animation for newly added row */
+    @keyframes rowIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .row-enter {
+      animation: rowIn 0.16s ease-out;
+    }
+    /* Hide native number input spinners */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-blue-200 dark:selection:bg-blue-900">
+
+  <!-- Full-Screen Login Gate (shown first until authenticated) -->
+  <section id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-50 dark:bg-slate-950 overflow-y-auto">
+    <div class="w-full max-w-sm bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-lg p-6">
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-blue-600 text-white mb-3 shadow-sm">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+          </svg>
+        </div>
+        <h1 class="text-sm font-bold tracking-tight text-slate-900 dark:text-white leading-snug">
+          NOVATEUR ELECTRICAL &amp; DIGITAL SYSTEMS PVT LTD.
+        </h1>
+        <p class="text-xs font-semibold tracking-wider text-blue-600 dark:text-blue-400 uppercase mt-1">
+          STOCK ORDER FORM &bull; LOGIN
+        </p>
+      </div>
+
+      <form id="login-form" class="space-y-4" novalidate>
+        <div>
+          <label for="login-mobile" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+            Mobile Number
+          </label>
+          <input
+            id="login-mobile"
+            type="tel"
+            inputmode="numeric"
+            autocomplete="username"
+            placeholder="Enter mobile number"
+            class="order-input w-full min-h-[48px] px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+          />
+        </div>
+
+        <div>
+          <label for="login-password" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+            Password
+          </label>
+          <div class="relative">
+            <input
+              id="login-password"
+              type="password"
+              autocomplete="current-password"
+              placeholder="Enter password"
+              class="order-input w-full min-h-[48px] pl-3.5 pr-16 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            />
+            <button
+              id="toggle-password"
+              type="button"
+              aria-label="Show password"
+              class="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[38px] px-2.5 rounded-lg text-xs font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-slate-700/70 transition"
+            >
+              Show
+            </button>
+          </div>
+        </div>
+
+        <p id="login-error" role="alert" class="hidden px-3 py-2 rounded-xl text-xs font-semibold bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/70 dark:text-red-300 dark:border-red-800">
+          Invalid mobile number or password
+        </p>
+
+        <button
+          id="btn-login"
+          type="submit"
+          class="w-full min-h-[48px] px-4 rounded-xl font-semibold text-sm bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white shadow-sm transition"
+        >
+          Login
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Main App Wrapper (hidden until logged in) -->
+  <div id="app-wrapper" class="hidden">
+
+  <!-- Sticky Top Header -->
+  <header class="sticky top-0 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 safe-top">
+    <div class="max-w-4xl mx-auto px-3 sm:px-6 pb-3">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white leading-snug">
+            NOVATEUR ELECTRICAL &amp; DIGITAL SYSTEMS PVT LTD.
+          </h1>
+          <p class="text-xs font-semibold tracking-wider text-blue-600 dark:text-blue-400 uppercase mt-0.5">
+            STOCK ORDER FORM
+          </p>
+        </div>
+        <!-- Live Summary Badge & Logout -->
+        <div class="shrink-0 flex flex-col items-end gap-1.5">
+          <span id="summary-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/70">
+            0 items &bull; Qty 0
+          </span>
+          <button id="btn-logout" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-red-600 bg-slate-100 hover:bg-red-50 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-red-950/60 dark:hover:text-red-400 border border-slate-200 dark:border-slate-700 active:scale-95 transition">
+            Logout
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-4xl mx-auto px-3 sm:px-6 pt-3 pb-32">
+    <!-- Toast / Status Banner -->
+    <div id="status-banner" role="status" aria-live="polite" class="hidden mb-3 px-3.5 py-2.5 rounded-xl text-sm font-medium border transition-all"></div>
+
+    <!-- Mobile Card List (<640px) -->
+    <div id="card-list" class="flex flex-col gap-3 sm:hidden"></div>
+
+    <!-- Desktop / Tablet Table (>=640px) -->
+    <div class="hidden sm:block bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <table class="w-full border-collapse text-left">
+        <thead>
+          <tr class="bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            <th class="py-3 px-3 w-16 text-center">Sl. No.</th>
+            <th class="py-3 px-3 w-44">Item No.</th>
+            <th class="py-3 px-3">Material Description</th>
+            <th class="py-3 px-3 w-32">Quantity</th>
+          </tr>
+        </thead>
+        <tbody id="table-body" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+      </table>
+    </div>
+
+    <!-- Offline Catalog Datalist for Autocomplete -->
+    <datalist id="item-codes"></datalist>
+
+    <!-- Helper Footnote -->
+    <p class="mt-4 text-center text-xs text-slate-500 dark:text-slate-400">
+      Auto-saved on this device &bull; Enter on Item No. moves to Qty &bull; Enter on Qty adds next row
+    </p>
+  </main>
+
+  <!-- Sticky Bottom Action Bar (Thumb-Friendly for Samsung A37) -->
+  <footer class="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.35)] safe-bottom">
+    <div class="max-w-4xl mx-auto px-3 sm:px-6 pt-2.5 flex items-center gap-2">
+      <button id="btn-add" type="button" class="flex-1 min-h-[48px] px-3 rounded-xl font-semibold text-sm bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white shadow-sm transition flex items-center justify-center gap-1.5">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+        <span>Add Row</span>
+      </button>
+      <button id="btn-clear" type="button" class="min-h-[48px] px-3.5 rounded-xl font-semibold text-sm bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 active:scale-[0.98] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition">
+        Clear
+      </button>
+      <button id="btn-dl" type="button" class="flex-[1.2] min-h-[48px] px-3 rounded-xl font-semibold text-sm bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white shadow-sm transition flex items-center justify-center gap-1.5">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"/></svg>
+        <span>Download Excel</span>
+      </button>
+    </div>
+  </footer>
+
+  </div><!-- /#app-wrapper -->
+
+  <script>
+    // Complete Offline Product Catalog Dictionary (preserved verbatim from Stock order form.html)
+    const D = {
+      "698470": "6A 3 PIN PLUG", "698471": "16A 3 PIN PLUG", "800000": "Glint - 6A  1-WAY SWITCH",
+      "800001": "Glint - 6A  2-WAY SWITCH", "800002": "Glint - 16A  1-WAY SWITCH", "800003": "Glint - 16A  2-WAY SWITCH",
+      "800004": "Glint 16A 1W SWITCH WITH INDI.", "800005": "Glint - 20A DP SWITCH", "800006": "Glint - 32A DP SWITCH",
+      "800007": "Glint 6A BELL PUSH WITH IND 1M", "800008": "Glint 6A BELL PUSH WITH IND 2M", "800020": "Glint - 6A 3 PIN UNIV. SOCKET",
+      "800021": "Glint - 10A  EURO US SOCKET", "800022": "Glint - 6/16A  3 PIN SOCKET", "800023": "GLINT MULTISTAND. SOCKET 6/13A",
+      "800025": "Glint POWERUNIT FOR AC&GEYSER", "800030": "Glint - TELEPHONE SOCKET", "800031": "Glint - RJ45  CAT 6",
+      "800032": "Glint - TV SOCKET", "800033": "Glint - FLAT INDICATOR RED", "800040": "Glint - BUZZER 230V",
+      "800041": "Glint FAN REGULATOR 100W 1M", "800042": "Glint - DIMMER 400W", "800043": "GLIN FAN  REGULATOR 100W 2M",
+      "800051": "Glint - 1 MODULE BLANK", "800059": "Glint - SCREW CAPS", "800061": "Glint - 1 MODULE PLATE",
+      "800062": "Glint - 2 MODULE PLATE", "800063": "Glint - 3 MODULE PLATE", "800064": "Glint - 4 MODULE PLATE",
+      "800065": "Glint - 12 MODULE PLATE", "800066": "Glint - 6 MODULE PLATE", "800067": "Glint - 8 MODULE PLATE (V)",
+      "800068": "Glint - 8 MODULE PLATE (H)", "800069": "Glint - 16 MODULE PLATE", "800070": "Glint - 18 MODULE PLATE",
+      "800100": "Elvira - 6A 1-WAY SWITCH", "800101": "Elvira - 6A 2-WAY SWITCH", "800102": "Elvira 6A 1W SWITCH WITH IND",
+      "800103": "ELVIRA  - 16A  1 WAY SWITCH", "800104": "ELVIRA - 16A  2 WAY SWITCH", "800105": "Elvira 16A 1W SWITCH WITH IND",
+      "800106": "Elvira 25A  1W SWITCH WITH IND", "800107": "Elvira - 20A DP SWITCH", "800108": "Elvira - 32A DP SWITCH",
+      "800110": "Elvira 6A BELL PUSH Wth IND 1M", "800111": "Elvira 6A BELL PUSH Wth IND 2M", "800112": "USB CHARGER 1M",
+      "800113": "USB CHARGER 2M", "800120": "Elvira 6A3PIN UNIVERSAL SOCKET", "800121": "Elvira - 10A EURO US SOCKET",
+      "800122": "Elvira - 6/16A 3 PIN SOCKET", "800123": "ELVIRA MULTISTAN. SOCKET 6/13A", "800124": "Elvira - 25A 3 PIN SOCKET",
+      "800125": "Elvira 16A POWERUNIT-AC & GYSR", "800130": "Elvira - TEL SOCKET - RJ11", "800131": "Elvira  RJ45 CAT 6",
+      "800132": "Elvira - TV SOCKET", "800140": "Elvira - BUZZER 230V", "800141": "Elvira FAN REGULATOR 100W 1M",
+      "800142": "Elvira FAN REGULATOR 100W 2M", "800143": "Elvira - LIGHT DIMMER 400W", "800144": "Elvira - BELL CALL INDICATOR",
+      "800151": "Elvira - 1 MODULE BLANK PLATE", "800153": "Elvira - CABLE OUTLET", "800154": "Elvira - FLAT INDICATOR RED",
+      "800155": "Elvira - SKIRTING LIGHT - 2M", "800160": "16A MINI MCB SP C CURVE", "800161": "Elvira - 1 MODULE PLATE",
+      "800162": "Elvira - 2 MODULE PLATE", "800163": "Elvira - 3 MODULE PLATE", "800164": "Elvira - 4 MODULE PLATE",
+      "800165": "Elvira - 12 MODULE PLATE", "800166": "Elvira - 6 MODULE PLATE", "800167": "Elvira - 8 MODULE PLATE (V)",
+      "800168": "Elvira - 8 MODULE PLATE (H)", "800169": "Elvira - 16 MODULE PLATE", "800170": "Elvira - 18 MODULE PLATE",
+      "800172": "METAL FLUSH BOX 1/2 MODULE", "800173": "METAL FLUSH BOX 3 MODULE", "800174": "METAL FLUSH BOX 4 MODULE",
+      "800175": "METAL FLUSH BOX 12 MODULE", "800176": "METAL FLUSH BOX 6 MODULE", "800178": "METAL FLUSH BOX 8 MODULE",
+      "800179": "METAL FLUSH BOX 16 MODULE", "800180": "METAL FLUSH BOX - 18 MODULE", "800182": "PLASTIC SURFACE BOX 1/2 MODULE",
+      "800183": "PLASTIC SURFACE BOX 3 MODULE", "800184": "PLASTIC SURFACE BOX 4 MODULE", "800186": "PLASTIC SURFACE BOX 6 MODULE",
+      "800188": "PLASTIC SURFACE BOX 8 MODULE", "800189": "PLASTIC SURFACE BOX 16 MODULE", "800190": "METAL SURFACE BOX  - 18 MODULE",
+      "800191": "20A MINI MCB SP C CURVE", "800193": "POWER UNIT WITH 20A MCB & PLUG", "800194": "POWER UNIT WITH 25A MCB & PLUG",
+      "800196": "Elvira - 25A MOTOR STARTER", "810000": "6A SP B Caretron AC MCB", "810001": "10A SP B Caretron AC MCB",
+      "810002": "16A SP B Caretron AC MCB", "810003": "20A SP B Caretron AC MCB", "810004": "25A SP B Caretron AC MCB",
+      "810005": "32A SP B Caretron AC MCB", "810006": "40A SP B Caretron AC MCB", "810007": "50A SP B Caretron AC MCB",
+      "810008": "63A SP B Caretron AC MCB", "810009": "6A SPN B Caretron AC MCB", "810010": "10A SPN B Caretron AC MCB",
+      "810011": "16A SPN B Caretron AC MCB", "810012": "20A SPN B Caretron AC MCB", "810013": "25A SPN B Caretron AC MCB",
+      "810014": "32A SPN B Caretron AC MCB", "810015": "40A SPN B Caretron AC MCB", "810016": "50A SPN B Caretron AC MCB",
+      "810017": "63A SPN B Caretron AC MCB", "810018": "6A DP B Caretron AC MCB", "810019": "10A DP B Caretron AC MCB",
+      "810020": "16A DP B Caretron AC MCB", "810021": "20A DP B Caretron AC MCB", "810022": "25A DP B Caretron AC MCB",
+      "810023": "32A DP B Caretron AC MCB", "810024": "40A DP B Caretron AC MCB", "810025": "50A DP B Caretron AC MCB",
+      "810026": "63A DP B Caretron AC MCB", "810054": "6A SP C Caretron AC MCB", "810055": "10A SP C Caretron AC MCB",
+      "810056": "16A SP C Caretron AC MCB", "810057": "20A SP C Caretron AC MCB", "810058": "25A SP C Caretron AC MCB",
+      "810059": "32A SP C Caretron AC MCB", "810060": "40A SP C Caretron AC MCB", "810061": "50A SP C Caretron AC MCB",
+      "810062": "63A SP C Caretron AC MCB", "810063": "6A SPN C Caretron AC MCB", "810064": "10A SPN C Caretron AC MCB",
+      "810065": "16A SPN C Caretron AC MCB", "810066": "20A SPN C Caretron AC MCB", "810067": "25A SPN C Caretron AC MCB",
+      "810068": "32A SPN C Caretron AC MCB", "810069": "40A SPN C Caretron AC MCB", "810070": "50A SPN C Caretron AC MCB",
+      "810071": "63A SPN C Caretron AC MCB", "810072": "6A DP C Caretron AC MCB", "810073": "10A DP C Caretron AC MCB",
+      "810074": "16A DP C Caretron AC MCB", "810075": "20A DP C Caretron AC MCB", "810076": "25A DP C Caretron AC MCB",
+      "810077": "32A DP C Caretron AC MCB", "810078": "40A DP C Caretron AC MCB", "810079": "50A DP C Caretron AC MCB",
+      "810080": "63A DP C Caretron AC MCB", "810081": "6A TP C Caretron AC MCB", "810082": "10A TP C Caretron AC MCB",
+      "810083": "16A TP C Caretron AC MCB", "810084": "20A TP C Caretron AC MCB", "810085": "25A TP C Caretron AC MCB",
+      "810086": "32A TP C Caretron AC MCB", "810087": "40A TP C Caretron AC MCB", "810088": "50A TP C Caretron AC MCB",
+      "810089": "63A TP C Caretron AC MCB", "810090": "6A TPN C Caretron AC MCB", "810091": "10A TPN C Caretron AC MCB",
+      "810092": "16A TPN C Caretron AC MCB", "810093": "20A TPN C Caretron AC MCB", "810094": "25A TPN C Caretron AC MCB",
+      "810095": "32A TPN C Caretron AC MCB", "810096": "40A TPN C Caretron AC MCB", "810097": "50A TPN C Caretron AC MCB",
+      "810098": "63A TPN C Caretron AC MCB", "810099": "6A FP C Caretron AC MCB", "810100": "10A FP C Caretron AC MCB",
+      "810101": "16A FP C Caretron AC MCB", "810102": "20A FP C Caretron AC MCB", "810103": "25A FP C Caretron AC MCB",
+      "810104": "32A FP C Caretron AC MCB", "810105": "40A FP C Caretron AC MCB", "810106": "50A FP C Caretron AC MCB",
+      "810107": "63A FP C Caretron AC MCB", "810130": "40A DP Caretron Isolator", "810131": "63A DP Caretron Isolator",
+      "810132": "40A TP Caretron Isolator", "810133": "63A TP Caretron Isolator", "810134": "40A FP Caretron Isolator",
+      "810135": "63A FP Caretron Isolator", "810150": "25A 30MA DP Caretron RCCB", "810151": "40A 30MA DP Caretron RCCB",
+      "810152": "63A 30MA DP Caretron RCCB", "810153": "25A 100MA DP Caretron RCCB", "810154": "40A 100MA DP Caretron RCCB",
+      "810155": "63A 100MA DP Caretron RCCB", "810156": "25A 300MA DP Caretron RCCB", "810157": "40A 300MA DP Caretron RCCB",
+      "810158": "63A 300MA DP Caretron RCCB", "810159": "25A 30MA FP Caretron RCCB", "810160": "40A 30MA FP Caretron RCCB",
+      "810161": "63A 30MA FP Caretron RCCB", "810162": "25A 100MA FP Caretron RCCB", "810163": "40A 100MA FP Caretron RCCB",
+      "810164": "63A 100MA FP Caretron RCCB", "810165": "25A 300MA FP Caretron RCCB", "810166": "40A 300MA FP Caretron RCCB",
+      "810167": "63A 300MA FP Caretron RCCB", "810302": "1 WAY CARETRON METAL ENCLOSURE", "810303": "2 WAY CARETRON METAL ENCLOSURE",
+      "810304": "3 WAY CARETRON METAL ENCLOSURE", "810305": "4 WAY CARETRON METAL ENCLOSURE", "810309": "20A TP CARETRON METAL P&S BOX",
+      "810310": "32A TP CARETRON METAL P&S BOX", "810311": "SPN SD 4 WAY CARETRON DB", "810312": "SPN SD 6 WAY CARETRON DB",
+      "810313": "SPN SD 8 WAY CARETRON DB", "810315": "SPN SD 12 WAY CARETRON DB", "810316": "SPN SD 16 WAY CARETRON DB",
+      "810319": "SPN DD 4 WAY CARETRON DB", "810320": "SPN DD 6 WAY CARETRON DB", "810321": "SPN DD 8 WAY CARETRON DB",
+      "810323": "SPN DD 12 WAY CARETRON DB", "810324": "SPN DD 16 WAY CARETRON DB", "810327": "TPN SD 4 WAY 4 POLE I/C  DB",
+      "810329": "TPN SD 6 WAY 4 POLE I/C  DB", "810331": "TPN SD 8 WAY CARETRON DB", "810332": "TPN SD 12 WAY CARETRON DB",
+      "810336": "TPN DD 4 WAY 4 POLE I/C  DB", "810337": "TPN DD 4 WAY 8 POLE I/C  DB", "810338": "TPN DD 6 WAY 4 POLE I/C  DB",
+      "810339": "TPN DD 6 WAY 8 POLE I/C  DB", "810340": "TPN DD 8 WAY CARETRON DB", "810341": "TPN DD 12 WAY CARETRON DB",
+      "810345": "SPN ACRYLIC 4 WAY CARETRON DB", "810346": "SPN ACRYLIC 6 WAY CARETRON DB", "810347": "SPN ACRYLIC 8 WAY CARETRON DB",
+      "810347DA": "D.ASSY CRT SPN ACLR DD(810347)", "810348": "SPN ACRYLIC 10 WAY CARETRON DB", "810349": "SPN ACRYLIC 12 WAY CARETRON DB",
+      "810349DA": "D Asbly SPN DD 12W DB(810349)", "810350": "SPN ACRYLIC 16 WAY CARETRON DB", "810353": "VTPN MCB I/C SD 4 WAY  DB",
+      "810355": "VTPN MCB I/C SD 8 WAY  DB", "810356": "VTPN MCB I/C SD 12 WAY  DB", "810360": "VTPN MCB I/C DD 6 WAY  DB",
+      "810361": "VTPN MCB I/C DD 8 WAY  DB", "810362": "VTPN MCB I/C DD 12 WAY  DB", "810365": "PHASE SELECTOR SD 4 WAY  DB",
+      "810366": "PHASE SELECTOR SD 6 WAY  DB", "810367": "PHASE SELECTOR SD 8 WAY  DB", "810368": "PHASE SELECTOR SD 12 WAY  DB",
+      "810371": "PHASE SELECTOR DD 4 WAY  DB", "810372": "PHASE SELECTOR DD 6 WAY  DB", "810373": "PHASE SELECTOR DD 8 WAY  DB",
+      "810374": "PHASE SELECTOR DD 12 WAY  DB", "810375": "PHASE SELECTOR DD 4W 40A  DB", "810376": "PHASE SELECTOR DD 6 W 40A  DB",
+      "810377": "PHASE SELECTOR DD 8 W 40A  DB", "810378": "PHASE SELECTOR DD 12 W 40A  DB", "810379": "PHASE SELECTOR DD 4 W 63A  DB",
+      "810380": "PHASE SELECTOR DD 6 W 63A  DB", "810381": "PHASE SELECTOR DD 8 W 63A  DB", "810382": "PHASE SELECTOR DD 12 W 63A  DB",
+      "810385": "10A 2P+E METAL CLAD PLUG", "810386": "20A 2P+E METAL CLAD PLUG", "810387": "20A 3P+E METAL CLAD PLUG",
+      "810388": "32A 3P+E METAL CLAD PLUG", "810389": "10A 2P+E METAL CLAD SOCKET", "810390": "20A 2P+E METAL CLAD SOCKET",
+      "810391": "20A 3P+E METAL CLAD SOCKET", "810392": "32A 3P+E METAL CLAD SOCKET", "810393": "20A SP Plas. P&S DB 20ASPC MCB",
+      "810394": "20A DP Plas. P&S DB 20ADPC MCB", "810396": "20A 2P+E M Clap Sckt Base Cap", "810397": "20A SP  Plas. P&S DB  Pftd 25A",
+      "810398": "20A DP  Plas. P&S DB  Pftd 25A", "810400": "SPN 30 A MAINS 3 A DG ACCL", "810401": "SPN 30 A MAINS 4 A DG ACCL",
+      "810402": "SPN 30 A MAINS 5 A DG ACCL", "810403": "SPN 30 A MAINS 6 A DG ACCL", "810404": "SPN 30 A MAINS 9 A DG ACCL",
+      "810405": "SPN 30 A MAINS 12 A DG ACCL", "810406": "SPN 30 A MAINS 15 A DG ACCL", "810407": "SPN 30 A MAINS 20 A DG ACCL",
+      "810408": "SPN 30 A MAINS 30 A DG ACCL", "811008": "6A SP B Optipro AC MCB", "811010": "10A SP B Optipro AC MCB",
+      "811012": "16A SP B Optipro AC MCB", "811013": "20A SP B Optipro AC MCB", "811014": "25A SP B Optipro AC MCB",
+      "811015": "32A SP B Optipro AC MCB", "811016": "40A SP B Optipro AC MCB", "811017": "50A SP B Optipro AC MCB",
+      "811018": "63A SP B Optipro AC MCB", "811027": "6A SPN B Optipro AC MCB", "811029": "10A SPN B Optipro AC MCB",
+      "811031": "16A SPN B Optipro AC MCB", "811032": "20A SPN B Optipro AC MCB", "811033": "25A SPN B Optipro AC MCB",
+      "811034": "32A SPN B Optipro AC MCB", "811035": "40A SPN B Optipro AC MCB", "811036": "50A SPN B Optipro AC MCB",
+      "811037": "63A SPN B Optipro AC MCB", "811046": "6A DP B Optipro AC MCB", "811048": "10A DP B Optipro AC MCB",
+      "811050": "16A DP B Optipro AC MCB", "811051": "20A DP B Optipro AC MCB", "811052": "25A DP B Optipro AC MCB",
+      "811053": "32A DP B Optipro AC MCB", "811054": "40A DP B Optipro AC MCB", "811055": "50A DP B Optipro AC MCB",
+      "811056": "63A DP B Optipro AC MCB", "811114": "0.5A SP C Optipro AC MCB", "811115": "1A SP C Optipro AC MCB",
+      "811116": "1.6A SP C Optipro AC MCB", "811117": "2A SP C Optipro AC MCB", "811119": "3A SP C Optipro AC MCB",
+      "811120": "4A SP C Optipro AC MCB", "811121": "5A SP C Optipro AC MCB", "811122": "6A SP C Optipro AC MCB",
+      "811123": "7.5A SP C Optipro AC MCB", "811124": "10A SP C Optipro AC MCB", "811125": "13A SP C Optipro AC MCB",
+      "811126": "16A SP C Optipro AC MCB", "811127": "20A SP C Optipro AC MCB", "811128": "25A SP C Optipro AC MCB",
+      "811129": "32A SP C Optipro AC MCB", "811130": "40A SP C Optipro AC MCB", "811131": "50A SP C Optipro AC MCB",
+      "811132": "63A SP C Optipro AC MCB", "811136": "0.5A SPN C Optipro AC MCB", "811137": "1A SPN C Optipro AC MCB",
+      "811138": "1.6A SPN C Optipro AC MCB", "811139": "2A SPN C Optipro AC MCB", "811141": "3A SPN C Optipro AC MCB",
+      "811142": "4A SPN C Optipro AC MCB", "811143": "5A SPN C Optipro AC MCB", "811144": "6A SPN C Optipro AC MCB",
+      "811145": "7.5A SPN C Optipro AC MCB", "811146": "10A SPN C Optipro AC MCB", "811147": "13A SPN C Optipro AC MCB",
+      "811148": "16A SPN C Optipro AC MCB", "811149": "20A SPN C Optipro AC MCB", "811150": "25A SPN C Optipro AC MCB",
+      "811151": "32A SPN C Optipro AC MCB", "811152": "40A SPN C Optipro AC MCB", "811153": "50A SPN C Optipro AC MCB",
+      "811154": "63A SPN C Optipro AC MCB", "811158": "0.5A DP C Optipro AC MCB", "811159": "1A DP C Optipro AC MCB",
+      "811160": "1.6A DP C Optipro AC MCB", "811161": "2A DP C Optipro AC MCB", "811163": "3A DP C Optipro AC MCB",
+      "811164": "4A DP C Optipro AC MCB", "811165": "5A DP C Optipro AC MCB", "811166": "6A DP C Optipro AC MCB",
+      "811167": "7.5A DP C Optipro AC MCB", "811168": "10A DP C Optipro AC MCB", "811169": "13A DP C Optipro AC MCB",
+      "811170": "16A DP C Optipro AC MCB", "811171": "20A DP C Optipro AC MCB", "811172": "25A DP C Optipro AC MCB",
+      "811173": "32A DP C Optipro AC MCB", "811174": "40A DP C Optipro AC MCB", "811175": "50A DP C Optipro AC MCB",
+      "811176": "63A DP C Optipro AC MCB", "811180": "0.5A TP C Optipro AC MCB", "811181": "1A TP C Optipro AC MCB",
+      "811182": "1.6A TP C Optipro AC MCB", "811183": "2A TP C Optipro AC MCB", "811185": "3A TP C Optipro AC MCB",
+      "811186": "4A TP C Optipro AC MCB", "811187": "5A TP C Optipro AC MCB", "811188": "6A TP C Optipro AC MCB",
+      "811189": "7.5A TP C Optipro AC MCB", "811190": "10A TP C Optipro AC MCB", "811191": "13A TP C Optipro AC MCB",
+      "811192": "16A TP C Optipro AC MCB", "811193": "20A TP C Optipro AC MCB", "811194": "25A TP C Optipro AC MCB",
+      "811195": "32A TP C Optipro AC MCB", "811196": "40A TP C Optipro AC MCB", "811197": "50A TP C Optipro AC MCB",
+      "811198": "63A TP C Optipro AC MCB", "811202": "0.5A TPN C Optipro AC MCB", "811203": "1A TPN C Optipro AC MCB",
+      "811204": "1.6A TPN C Optipro AC MCB", "811205": "2A TPN C Optipro AC MCB", "811207": "3A TPN C Optipro AC MCB",
+      "811208": "4A TPN C Optipro AC MCB", "811209": "5A TPN C Optipro AC MCB", "811210": "6A TPN C Optipro AC MCB",
+      "811211": "7.5A TPN C Optipro AC MCB", "811212": "10A TPN C Optipro AC MCB", "811213": "13A TPN C Optipro AC MCB",
+      "811214": "16A TPN C Optipro AC MCB", "811215": "20A TPN C Optipro AC MCB", "811216": "25A TPN C Optipro AC MCB",
+      "811217": "32A TPN C Optipro AC MCB", "811218": "40A TPN C Optipro AC MCB", "811219": "50A TPN C Optipro AC MCB",
+      "811220": "63A TPN C Optipro AC MCB", "811220R": "SPECIAL  63A 'C' TPN MCB", "811224": "0.5A FP C Optipro AC MCB",
+      "811225": "1A FP C Optipro AC MCB", "811226": "1.6A FP C Optipro AC MCB", "811227": "2A FP C Optipro AC MCB",
+      "811229": "3A FP C Optipro AC MCB", "811230": "4A FP C Optipro AC MCB", "811231": "5A FP C Optipro AC MCB",
+      "811232": "6A FP C Optipro AC MCB", "811233": "7.5A FP C Optipro AC MCB", "811234": "10A FP C Optipro AC MCB",
+      "811235": "13A FP C Optipro AC MCB", "811236": "16A FP C Optipro AC MCB", "811237": "20A FP C Optipro AC MCB",
+      "811238": "25A FP C Optipro AC MCB", "811239": "32A FP C Optipro AC MCB", "811240": "40A FP C Optipro AC MCB",
+      "811241": "50A FP C Optipro AC MCB", "811242": "63A FP C Optipro AC MCB", "811246": "0.5A SP D Optipro AC MCB",
+      "811247": "1A SP D Optipro AC MCB", "811248": "1.6A SP D Optipro AC MCB", "811249": "2A SP D Optipro AC MCB",
+      "811251": "3A SP D Optipro AC MCB", "811252": "4A SP D Optipro AC MCB", "811253": "5A SP D Optipro AC MCB",
+      "811254": "6A SP D Optipro AC MCB", "811255": "7.5A SP D Optipro AC MCB", "811256": "10A SP D Optipro AC MCB",
+      "811257": "13A SP D Optipro AC MCB", "811258": "16A SP D Optipro AC MCB", "811259": "20A SP D Optipro AC MCB",
+      "811260": "25A SP D Optipro AC MCB", "811261": "32A SP D Optipro AC MCB", "811262": "40A SP D Optipro AC MCB",
+      "811263": "50A SP D Optipro AC MCB", "811264": "63A SP D Optipro AC MCB", "811284": "0.5A DP D Optipro AC MCB",
+      "811285": "1A DP D Optipro AC MCB", "811286": "1.6A DP D Optipro AC MCB", "811287": "2A DP D Optipro AC MCB",
+      "811289": "3A DP D Optipro AC MCB", "811290": "4A DP D Optipro AC MCB", "811291": "5A DP D Optipro AC MCB",
+      "811292": "6A DP D Optipro AC MCB", "811293": "7.5A DP D Optipro AC MCB", "811294": "10A DP D Optipro AC MCB",
+      "811295": "13A DP D Optipro AC MCB", "811296": "16A DP D Optipro AC MCB", "811297": "20A DP D Optipro AC MCB",
+      "811298": "25A DP D Optipro AC MCB", "811299": "32A DP D Optipro AC MCB", "811300": "40A DP D Optipro AC MCB",
+      "811301": "50A DP D Optipro AC MCB", "811302": "63A DP D Optipro AC MCB", "811303": "0.5A TP D Optipro AC MCB",
+      "811304": "1A TP D Optipro AC MCB", "811305": "1.6A TP D Optipro AC MCB", "811306": "2A TP D Optipro AC MCB",
+      "811308": "3A TP D Optipro AC MCB", "811309": "4A TP D Optipro AC MCB", "811310": "5A TP D Optipro AC MCB",
+      "811311": "6A TP D Optipro AC MCB", "811312": "7.5A TP D Optipro AC MCB", "811313": "10A TP D Optipro AC MCB",
+      "811314": "13A TP D Optipro AC MCB", "811315": "16A TP D Optipro AC MCB", "811316": "20A TP D Optipro AC MCB",
+      "811317": "25A TP D Optipro AC MCB", "811318": "32A TP D Optipro AC MCB", "811319": "40A TP D Optipro AC MCB",
+      "811320": "50A TP D Optipro AC MCB", "811321": "63A TP D Optipro AC MCB", "811341": "0.5A FP D Optipro AC MCB",
+      "811342": "1A FP D Optipro AC MCB", "811343": "1.6A FP D Optipro AC MCB", "811344": "2A FP D Optipro AC MCB",
+      "811346": "3A FP D Optipro AC MCB", "811347": "4A FP D Optipro AC MCB", "811348": "5A FP D Optipro AC MCB",
+      "811349": "6A FP D Optipro AC MCB", "811350": "7.5A FP D Optipro AC MCB", "811351": "10A FP D Optipro AC MCB",
+      "811352": "13A FP D Optipro AC MCB", "811353": "16A FP D Optipro AC MCB", "811354": "20A FP D Optipro AC MCB",
+      "811355": "25A FP D Optipro AC MCB", "811356": "32A FP D Optipro AC MCB", "811357": "40A FP D Optipro AC MCB",
+      "811358": "50A FP D Optipro AC MCB", "811359": "63A FP D Optipro AC MCB", "811400": "0.5A SP  DC CIRCUIT BREAKER",
+      "811401": "1A SP  DC CIRCUIT BREAKER", "811402": "1.6A SP  DC CIRCUIT BREAKER", "811403": "2A SP  DC CIRCUIT BREAKER",
+      "811405": "3A SP  DC CIRCUIT BREAKER", "811406": "4A SP  DC CIRCUIT BREAKER", "811407": "5A SP  DC CIRCUIT BREAKER",
+      "811408": "6A SP  DC CIRCUIT BREAKER", "811409": "7.5A SP  DC CIRCUIT BREAKER", "811410": "10A SP  DC CIRCUIT BREAKER",
+      "811411": "13A SP  DC CIRCUIT BREAKER", "811412": "16A SP  DC CIRCUIT BREAKER", "811413": "20A SP  DC CIRCUIT BREAKER",
+      "811414": "25A SP  DC CIRCUIT BREAKER", "811415": "32A SP  DC CIRCUIT BREAKER", "811416": "40A SP  DC CIRCUIT BREAKER",
+      "811417": "50A SP  DC CIRCUIT BREAKER", "811418": "63A SP  DC CIRCUIT BREAKER", "811419": "0.5A DP  DC CIRCUIT BREAKER",
+      "811420": "1A DP  DC CIRCUIT BREAKER", "811421": "1.6A DP  DC CIRCUIT BREAKER", "811422": "2A DP  DC CIRCUIT BREAKER",
+      "811424": "3A DP  DC CIRCUIT BREAKER", "811425": "4A DP  DC CIRCUIT BREAKER", "811426": "5A DP  DC CIRCUIT BREAKER",
+      "811427": "6A DP  DC CIRCUIT BREAKER", "811428": "7.5A DP  DC CIRCUIT BREAKER", "811429": "10A DP  DC CIRCUIT BREAKER",
+      "811430": "13A DP  DC CIRCUIT BREAKER", "811431": "16A DP  DC CIRCUIT BREAKER", "811432": "20A DP  DC CIRCUIT BREAKER",
+      "811433": "25A DP  DC CIRCUIT BREAKER", "811434": "32A DP  DC CIRCUIT BREAKER", "811435": "40A DP  DC CIRCUIT BREAKER",
+      "811436": "50A DP  DC CIRCUIT BREAKER", "811437": "63A DP  DC CIRCUIT BREAKER", "811550": "40A DP Optipro Isolator",
+      "811551": "63A DP Optipro Isolator", "811552": "80A DP Optipro Isolator", "811553": "100A DP Optipro Isolator",
+      "811554": "125A DP Optipro Isolator", "811555": "40A TP Optipro Isolator", "811556": "63A TP Optipro Isolator",
+      "811557": "80A TP Optipro Isolator", "811558": "100A TP Optipro Isolator", "811559": "125A TP Optipro Isolator",
+      "811560": "40A FP Optipro Isolator", "811561": "63A FP Optipro Isolator", "811562": "80A FP Optipro Isolator",
+      "811563": "100A FP Optipro Isolator", "811564": "125A FP Optipro Isolator", "811666": "32A 30MA DP RCD ADD ON BLOCK",
+      "811667": "63A 30MA DP RCD ADD ON BLOCK", "811668": "32A 100MA DP RCD ADD ON BLOCK", "811669": "63A 100MA DP RCD ADD ON BLOCK",
+      "811670": "32A 300MA DP RCD ADD ON BLOCK", "811671": "63A 300MA DP RCD ADD ON BLOCK", "811672": "32A 30MA FP RCD ADD ON BLOCK",
+      "811673": "63A 30MA FP RCD ADD ON BLOCK", "811674": "32A 100MA FP RCD ADD ON BLOCK", "811675": "63A 100MA FP RCD ADD ON BLOCK",
+      "811676": "32A 300MA FP RCD ADD ON BLOCK", "811677": "63A 300MA FP RCD ADD ON BLOCK", "811700": "25A 30mA DP Optipro RCCB",
+      "811701": "40A 30mA DP Optipro RCCB", "811702": "63A 30mA DP Optipro RCCB", "811706": "25A 100mA DP Optipro RCCB",
+      "811707": "40A 100mA DP Optipro RCCB", "811708": "63A 100mA DP Optipro RCCB", "811712": "25A 300mA DP Optipro RCCB",
+      "811713": "40A 300mA DP Optipro RCCB", "811714": "63A 300mA DP Optipro RCCB", "811718": "25A 30mA FP Optipro RCCB",
+      "811719": "40A 30mA FP Optipro RCCB", "811720": "63A 30mA FP  Optipro RCCB", "811724": "25A 100mA FP Optipro RCCB",
+      "811725": "40A 100mA FP Optipro RCCB", "811726": "63A 100mA FP Optipro RCCB", "811730": "25A 300mA FP Optipro RCCB",
+      "811731": "40A 300mA FP Optipro RCCB", "811732": "63A 300mA FP Optipro RCCB", "811800": "SPN SD 4 WAY OPTIPRO DB",
+      "811801": "SPN SD 6 WAY OPTIPRO DB", "811802": "SPN SD 8 WAY OPTIPRO DB", "811803": "SPN SD 12 WAY OPTIPRO DB",
+      "811804": "SPN SD 16 WAY OPTIPRO DB", "811805": "SPN DD 4 WAY OPTIPRO DB", "811805DA": "DOOR ASSEMBLY SPN DD 4 WAY",
+      "811806": "SPN DD 6 WAY OPTIPRO DB", "811806DA": "SPN 6W DD DB DOOR ASSEMBLY", "811807": "SPN DD 8 WAY OPTIPRO DB",
+      "811807DA": "DOOR ASSEMBLY SPN DD 8 WAY", "811808": "SPN DD 12 WAY OPTIPRO DB", "811808A": "SPN DD 12W DB 2 NL+BASE+CVR",
+      "811808C": "CABLE END BOX SPN 12W IP43", "811808DA": "DOOR ASSEMBLY SPN DD 12 WAY", "811808EL": "Enk SPN DD 12W DB(8118008)",
+      "811808I": "12W SPN DD DB WITH INDICATOR", "811808IA": "SPN DD 12W DB OPT 2 NL+BAS+CVR", "811808NL": "N LINK SPN 12W OPT DB-811008",
+      "811809": "SPN DD 16 WAY OPTIPRO DB", "811809A": "SPN DD 16W DB D.N/LINK+Bse+Cvr", "811809DA": "DOOR ASSEMBLY SPN DD 16 WAY",
+      "811809IA": "SPN DD 16W DB OPT 2 NL+BAS+CVR", "811810": "OPTIPRO SPN DD 14WAY DB", "811811": "OPTIPRO SPN DD 18WAY DB",
+      "811812": "OPTIPRO SPN DD 10WAY DB", "811816": "SPN DD ACRYLIC 4 WAY  DB", "811817": "SPN DD ACRYLIC 6 WAY  DB",
+      "811818": "SPN DD ACRYLIC 8 WAY  DB", "811819": "SPN DD ACRYLIC 12 WAY  DB", "811820": "SPN DD ACRYLIC 16 WAY  DB",
+      "811824": "SPN IP 54 4 WAY OPTIPRO DB", "811825": "SPN IP 54 6 WAY OPTIPRO DB", "811826": "SPN IP 54 8 WAY OPTIPRO DB",
+      "811828": "SPN IP 54 12 WAY OPTIPRO DB", "811829": "SPN IP 54 16 WAY OPTIPRO DB", "811832": "TPN SD 4 WAY 4 POLE I/C  DB",
+      "811833": "TPN SD 4 WAY 8 POLE I/C  DB", "811834": "TPN SD 6 WAY 4 POLE I/C  DB", "811835": "TPN SD 6 WAY 8 POLE I/C  DB",
+      "811836": "TPN SD 8 WAY OPTIPRO DB", "811837": "TPN SD 12 WAY OPTIPRO DB", "811838": "TPN SD 16 WAY OPTIPRO DB",
+      "811840": "TPN DD 4 WAY 4 POLE I/C  DB", "811840DA": "DA TPN DD 4 WAY 4 POLE I/C", "811841": "TPN DD 4 WAY 8 POLE I/C  DB",
+      "811841A": "TPN DD 4W DB OPT 2 NL+BASE+CVR", "811841DA": "DA TPN DD 4 WAY 8 POLE I/C", "811842": "TPN DD 6 WAY 4 POLE I/C  DB",
+      "811842DA": "DA TPN DD 6 WAY 4 POLE I/C  D", "811843": "TPN DD 6 WAY 8 POLE I/C  DB", "811843A": "TPN DD 6W DB OPT 2 NL+BASE+CVR",
+      "811843DA": "TPN DD 6W DB DOOR ASSEMBLY", "811844": "TPN DD 8 WAY OPTIPRO DB", "811844A": "TPN DD 8W DB OPT 2 NL+BASE+CVR",
+      "811844DA": "DOOR ASSEMBLY TPN DD 8 WAY", "811845": "TPN DD 12 WAY OPTIPRO DB", "811845DA": "DOOR ASSEMBLY TPN DD 12 WAY",
+      "811846": "TPN DD 16 WAY OPTIPRO DB", "811846DA": "DOOR ASSEMBLY TPN DD 16 WAY", "811848": "TPN DD ACRYLIC 4 W 4P I/C  DB",
+      "811849": "TPN DD ACRYLIC 4 W 8P I/C  DB", "811850": "TPN DD ACRYLIC 6 W 4P I/C  DB", "811851": "TPN DD ACRYLIC 6 W 8P I/C  DB",
+      "811852": "TPN DD ACRYLIC 8 WAY  DB", "811853": "TPN DD ACRYLIC 12 WAY  DB", "811854": "TPN DD ACRYLIC 16 WAY  DB",
+      "811856": "TPN IP 54 4 WAY 4 POLE I/C  DB", "811857": "TPN IP 54 4 WAY 8 POLE I/C  DB", "811858": "TPN IP 54 6 WAY 4 POLE I/C  DB",
+      "811859": "TPN IP 54 6 WAY 8 POLE I/C  DB", "811860": "TPN IP 54 8 WAY OPTIPRO DB", "811861": "TPN IP 54 12 WAY OPTIPRO DB",
+      "811862": "TPN IP 54 16 WAY OPTIPRO DB", "811864": "VTPN MCB I/C SD 4 WAY  DB", "811866": "VTPN MCB I/C SD 8 WAY  DB",
+      "811867": "VTPN MCB I/C SD 12 WAY  DB", "811870": "VTPN MCB I/C DD 4 WAY  DB", "811871": "VTPN MCB I/C DD 6 WAY  DB",
+      "811872": "VTPN MCB I/C DD 8 WAY  DB", "811873": "VTPN MCB I/C DD 12 WAY  DB", "811876": "VTPN MCB I/C DD ACRYLIC 4W  DB",
+      "811877": "VTPN MCB I/C DD ACRYLIC 6W  DB", "811878": "VTPN MCB I/C DD ACRYLIC 8W  DB", "811879": "VTPN MCB I/C DD ACRYLIC 12W DB",
+      "811882": "VTPN MCB I/C IP 54 4 WAY  DB", "811883": "VTPN MCB I/C IP 54 6 WAY  DB", "811884": "VTPN MCB I/C IP 54 8 WAY  DB",
+      "811885": "VTPN MCB I/C IP 54 12 WAY  DB", "811888": "VTPN 125A  MCCB I/C DD 4W  DB", "811889": "VTPN 125A  MCCB I/C DD 6W  DB",
+      "811890": "VTPN 125A  MCCB I/C DD 8W  DB", "811891": "VTPN 125A  MCCB I/C DD 12W  DB", "811893": "VTPN 250A  MCCB I/C DD 4W  DB",
+      "811894": "VTPN 250A  MCCB I/C DD 6W  DB", "811895": "VTPN 250A  MCCB I/C DD 8W  DB", "811896": "VTPN 250A  MCCB I/C DD 12W DB",
+      "811896EL": "E/Link 12W DB CATREF 811896", "811908": "FLEXY SD 14X2 WAY OPTIPRO DB", "811909": "FLEXY SD 14X3 WAY OPTIPRO DB",
+      "811910": "FLEXY SD 8X4 WAY OPTIPRO DB", "811911": "FLEXY SD 14X4 WAY OPTIPRO DB", "811912": "FLEXY DD 14X2 WAY OPTIPRO DB",
+      "811913": "FLEXY DD 14X3 WAY OPTIPRO DB", "811913I": "FLEXY DD 3RX14W  DB INDIC.", "811914": "FLEXY DD 8X4 WAY OPTIPRO DB",
+      "811915": "FLEXY DD 14X4 WAY OPTIPRO DB", "811916": "FLEXY DD ACRYLIC 14X2 WAY  DB", "811917": "FLEXY DD ACRYLIC 14X3 WAY  DB",
+      "811918": "FLEXY DD ACRYLIC 8X4 WAY  DB", "811919": "FLEXY DD ACRYLIC 14X4 WAY  DB", "811925": "SEVEN SEGMENT DD 4 WAY  DB",
+      "811926": "SEVEN SEGMENT DD 6 WAY  DB", "811927": "SEVEN SEGMENT DD 8 WAY  DB", "811928": "SEVEN SEGMENT DD 12 WAY  DB",
+      "811929": "SEVEN SEGMENT DD 16 WAY  DB", "811940": "Ph. SELECTOR DD 4W  DB 40A", "811941": "Ph. SELECTOR DD 6W  DB 40A",
+      "811942": "Ph. SELECTOR DD 8W  DB  40A", "811943": "Ph. SELECTOR DD 12W  DB  40A", "811950": "Ph. SELECTOR DD 4W  DB 63A",
+      "811951": "Ph. SELECTOR DD 6W  DB 63A", "811952": "Ph. SELECTOR DD 8W  DB 63A", "811953": "Ph. SELECTOR DD 12W  DB 63A",
+      "811955": "METAL P&S 02 PIN 20A 1MOD", "811956": "METAL P&S 02 PIN 20A 2MOD", "811957": "METAL P&S 03 PIN 20A 3MOD",
+      "811958": "METAL P&S 03 PIN 32A 3MOD", "811959": "PLASTIC P&S 03 PIN 16A OPTIPRO", "811960": "PLASTIC P&S 03 PIN 32A OPTIPRO",
+      "811961": "PLASTIC P&S 05 PIN 32A OPTIPRO", "811962": "PLASTIC P&S 05 PIN 63A OPTIPRO", "811963": "SPN TV&TEL DD 8 WAY OPTIPRO DB",
+      "811964": "SPN TV&TEL DD 12 WAY  DB", "811965": "SPN TV&TEL DD 16 WAY  DB", "811967": "TPN TV&TEL DD 4 WAY OPTIPRO DB",
+      "811968": "TPN TV&TEL DD 8 WAY OPTIPRO DB", "811971": "PPI HORIZONTAL 4+2 WAY", "811972": "PPI HORIZONTAL 6+2 WAY",
+      "811973": "PPI HORIZONTAL 8+2 WAY", "811974": "PPI TIER 6+2 WAY", "811975SL": "SPL. PPI DB DRG-101002011_UND",
+      "811976": "PPI TIER 12+2 WAY", "811979": "1 WAY METAL ENCLOSURE", "811980": "2 WAY METAL ENCLOSURE",
+      "811981": "3 WAY METAL ENCLOSURE", "811982": "4 WAY METAL ENCLOSURE", "811983": "TPN TV&TEL DD 6 WAY OPTIPRO DB",
+      "811984": "OPTRIPRO MCCB ENCL FOR F1 3P", "811985": "OPTRIPRO MCCB ENCL FOR F1 4P", "811986": "OPTRIPRO MCCB ENCL FOR F2 3P",
+      "811987": "OPTRIPRO MCCB ENCL FOR F2 4P", "811988": "OPTRIPRO MCCB ENCL FOR F3 3P", "811989": "OPTRIPRO MCCB ENCL FOR F3 4P",
+      "811990": "OPTRIPRO MCCB ENCL FOR F4 3P", "811991": "OPTRIPRO MCCB ENCL FOR F4 4P", "811993": "OPTIPRO DUMMY (BLANKING) PLATE",
+      "812000": "CEB SPN DD 4W DB", "812001": "CEB SPN DD 6W DB", "812002": "CEB SPN DD 8W DB",
+      "812003": "CEB SPN DD 10W DB", "812004": "CEB SPN DD 12W DB", "812017": "CEB FLEXY DD 14M PER ROW DB",
+      "812018": "CEB PPI TIER 6+2W", "812019": "CEB PPI TIER 8+2W", "812020": "CEB PPI TIER 12+2W",
+      "812031": "FLEXY 14X3 WAY IP54 OPTIPRO DB", "812032": "FLEXY 8X4 WAY IP 54 OPTIPRO DB", "812033": "FLEXY 14X4 WAY IP54 OPTIPRO DB",
+      "812034": "PPI HORIZONTAL 4+2 WAY IP54", "812035": "PPI HORIZONTAL 6+2 WAY IP54", "812036": "PPI HORIZONTAL 8+2 WAY IP54",
+      "812037": "PPI TIER 6+2 WAY IP54", "812038": "PPI TIER 8+2 WAY IP54", "812039": "PPI TIER 12+2 WAY IP54",
+      "812040": "VTPN 125A  MCCB I/C  4W  IP54", "812041": "VTPN 125A  MCCB I/C  6W  IP54", "812042": "VTPN 125A  MCCB I/C  8W  IP54",
+      "812043": "VTPN 125A  MCCB I/C  12W  IP54", "812045": "VTPN 250A  MCCB I/C  4W  IP54", "812046": "VTPN 250A  MCCB I/C  6W  IP54",
+      "812047": "VTPN 250A  MCCB I/C  8W  IP54", "812048": "VTPN 250A MCCB I/C 12W IP54", "812056": "EIGHT SEGMENT DD 6 WAY  DB",
+      "812056A": "T & C SET 8 Seg. 6W DD DB", "820401": "LSI RELEASE", "820402": "LSIG RELEASE",
+      "820411": "AUXILIARY CONTACT", "820412": "SHUNT TRIP 230 V AC", "820413": "SHUNT TRIP 415 V AC",
+      "820415": "SHUNT TRIP 220 V DC", "820417": "UNDERVOLTAGE 230V B2", "820419": "UNDERVOLTAGE 415V B2",
+      "820424": "CLOSING COIL 230 V AC", "820425": "CLOSING COIL 415 V AC", "820429": "MOTOR OPERATOR 415 V AC B1",
+      "820432": "MOTOR OPERATOR 415 V AC B2", "820458": "VERTICAL TERMINAL 3P 2000A", "820459": "VERTICAL TERMINAL 4P 2000A",
+      "820463": "VERTICAL TERMINAL 4P 3200A D/O", "820476": "MECH INTERLOCK LEVER D/O B1,B2", "820478": "MECH INTERLOCK CABLE D/O B1,B2",
+      "820479": "KEY LOCK 1LOCK 1KEY B1,B2", "820480": "KEY LOCK 2LOCK 1KEY B1,B2", "820481": "KEY LOCK 3LOCK 1KEY B1,B2",
+      "820482": "KEY LOCK 3LOCK 2KEY B1,B2", "820485": "DOOR INTERLOCK B1,B2", "820491": "POWER MODULE 415V B1,B2",
+      "830001": "16A 3P 16KA TM  1.0  F1 MCCB", "830002": "25A 3P 16KA TM  1.0  F1 MCCB", "830003": "32A 3P 16KA TM  1.0  F1 MCCB",
+      "830004": "40A 3P 16KA TM  1.0  F1 MCCB", "830006": "63A 3P 16KA TM  1.0  F1 MCCB", "830008": "100A 3P 16KA TM  1.0  F1 MCCB",
+      "830009": "125A 3P 16KA TM  1.0  F1 MCCB", "830015": "16A 4P 16KA TM  1.0  F1 MCCB", "830016": "25A 4P 16KA TM  1.0  F1 MCCB",
+      "830017": "32A 4P 16KA TM  1.0  F1 MCCB", "830018": "40A 4P 16KA TM  1.0  F1 MCCB", "830019": "50A 4P 16KA TM  1.0  F1 MCCB",
+      "830020": "63A 4P 16KA TM  1.0  F1 MCCB", "830021": "80A 4P 16KA TM  1.0  F1 MCCB", "830023": "125A 4P 16KA TM  1.0  F1 MCCB",
+      "830031": "16A 3P 25KA TM  1.0  F1 MCCB", "830032": "25A 3P 25KA TM  1.0  F1 MCCB", "830033": "32A 3P 25KA TM  1.0  F1 MCCB",
+      "830034": "40A 3P 25KA TM  1.0  F1 MCCB", "830035": "50A 3P 25KA TM  1.0  F1 MCCB", "830036": "63A 3P 25KA TM  1.0  F1 MCCB",
+      "830037": "80A 3P 25KA TM  1.0  F1 MCCB", "830038": "100A 3P 25KA TM  1.0  F1 MCCB", "830039": "125A 3P 25KA TM  1.0  F1 MCCB",
+      "830045": "16A 4P 25KA TM  1.0  F1 MCCB", "830046": "25A 4P 25KA TM  1.0  F1 MCCB", "830048": "40A 4P 25KA TM  1.0  F1 MCCB",
+      "830050": "63A 4P 25KA TM  1.0  F1 MCCB", "830052": "100A 4P 25KA TM  1.0  F1 MCCB", "830053": "125A 4P 25KA TM  1.0  F1 MCCB",
+      "830061": "16A 3P 36KA TM  1.0  F1 MCCB", "830062": "25A 3P 36KA TM  1.0  F1 MCCB", "830063": "32A 3P 36KA TM  1.0  F1 MCCB",
+      "830064": "40A 3P 36KA TM  1.0  F1 MCCB", "830065": "50A 3P 36KA TM  1.0  F1 MCCB", "830066": "63A 3P 36KA TM  1.0  F1 MCCB",
+      "830067": "80A 3P 36KA TM  1.0  F1 MCCB", "830068": "100A 3P 36KA TM  1.0  F1 MCCB", "830069": "125A 3P 36KA TM  1.0  F1 MCCB",
+      "830075": "16A 4P 36KA TM  1.0  F1 MCCB", "830076": "25A 4P 36KA TM  1.0  F1 MCCB", "830077": "32A 4P 36KA TM  1.0  F1 MCCB",
+      "830078": "40A 4P 36KA TM  1.0  F1 MCCB", "830079": "50A 4P 36KA TM  1.0  F1 MCCB", "830080": "63A 4P 36KA TM  1.0  F1 MCCB",
+      "830081": "80A 4P 36KA TM  1.0  F1 MCCB", "830082": "100A 4P 36KA TM  1.0  F1 MCCB", "830083": "125A 4P 36KA TM  1.0  F1 MCCB",
+      "830090": "160A 3P 16KA TM  1.0  F2 MCCB", "830091": "200A 3P 16KA TM  1.0  F2 MCCB", "830092": "250A 3P 16KA TM  1.0  F2 MCCB",
+      "830095": "160A 4P 16KA TM  1.0  F2 MCCB", "830096": "200A 4P 16KA TM  1.0  F2 MCCB", "830097": "250A 4P 16KA TM  1.0  F2 MCCB",
+      "830100": "160A 3P 25KA TM  1.0  F2 MCCB", "830101": "200A 3P 25KA TM  1.0  F2 MCCB", "830102": "250A 3P 25KA TM  1.0  F2 MCCB",
+      "830105": "160A 4P 25KA TM  1.0  F2 MCCB", "830106": "200A 4P 25KA TM  1.0  F2 MCCB", "830107": "250A 4P 25KA TM  1.0  F2 MCCB",
+      "830110": "160A 3P 36KA TM  1.0  F2 MCCB", "830111": "200A 3P 36KA TM  1.0  F2 MCCB", "830112": "250A 3P 36KA TM  1.0  F2 MCCB",
+      "830115": "160A 4P 36KA TM  1.0  F2 MCCB", "830116": "200A 4P 36KA TM  1.0  F2 MCCB", "830117": "250A 4P 36KA TM  1.0  F2 MCCB",
+      "830125": "16A 3P 50KA TM  1.0  F3 MCCB", "830126": "25A 3P 50KA TM  1.0  F3 MCCB", "830127": "32A 3P 50KA TM  1.0  F3 MCCB",
+      "830128": "40A 3P 50KA TM  1.0  F3 MCCB", "830129": "50A 3P 50KA TM  1.0  F3 MCCB", "830130": "63A 3P 50KA TM  1.0  F3 MCCB",
+      "830131": "80A 3P 50KA TM  1.0  F3 MCCB", "830132": "100A 3P 50KA TM  1.0  F3 MCCB", "830133": "125A 3P 50KA TM  1.0  F3 MCCB",
+      "830134": "160A 3P 50KA TM  1.0  F3 MCCB", "830135": "200A 3P 50KA TM  1.0  F3 MCCB", "830136": "250A 3P 50KA TM  1.0  F3 MCCB",
+      "830145": "16A 4P 50KA TM  1.0  F3 MCCB", "830146": "25A 4P 50KA TM  1.0  F3 MCCB", "830147": "32A 4P 50KA TM  1.0  F3 MCCB",
+      "830148": "40A 4P 50KA TM  1.0  F3 MCCB", "830149": "50A 4P 50KA TM  1.0  F3 MCCB", "830150": "63A 4P 50KA TM  1.0  F3 MCCB",
+      "830151": "80A 4P 50KA TM  1.0  F3 MCCB", "830152": "100A 4P 50KA TM  1.0  F3 MCCB", "830153": "125A 4P 50KA TM  1.0  F3 MCCB",
+      "830154": "160A 4P 50KA TM  1.0  F3 MCCB", "830155": "200A 4P 50KA TM  1.0  F3 MCCB", "830156": "250A 4P 50KA TM  1.0  F3 MCCB",
+      "830165": "315A 3P 36KA TM  1.0  F4 MCCB", "830166": "400A 3P 36KA TM  1.0  F4 MCCB", "830167": "500A 3P 36KA TM  1.0  F4 MCCB",
+      "830168": "630A 3P 36KA TM  1.0  F4 MCCB", "830175": "315A 4P 36KA TM  1.0  F4 MCCB", "830176": "400A 4P 36KA TM  1.0  F4 MCCB",
+      "830177": "500A 4P 36KA TM  1.0  F4 MCCB", "830178": "630A 4P 36KA TM  1.0  F4 MCCB", "830185": "315A 3P 50KA TM  1.0  F4 MCCB",
+      "830186": "400A 3P 50KA TM  1.0  F4 MCCB", "830187": "500A 3P 50KA TM  1.0  F4 MCCB", "830188": "630A 3P 50KA TM  1.0  F4 MCCB",
+      "830195": "315A 4P 50KA TM  1.0  F4 MCCB", "830196": "400A 4P 50KA TM  1.0  F4 MCCB", "830197": "500A 4P 50KA TM  1.0  F4 MCCB",
+      "830198": "630A 4P 50KA TM  1.0  F4 MCCB", "830200": "800A 3P 50KA TM  1.0  F5 MCCB", "830201": "800A 4P 50KA TM  1.0  F5 MCCB",
+      "830221": "16A 3P 16KA TM  2.0 ADJ F1", "830222": "25A 3P 16KA TM  2.0 ADJ F1", "830223": "32A 3P 16KA TM  2.0 ADJ F1",
+      "830224": "40A 3P 16KA TM  2.0 ADJ F1", "830225": "50A 3P 16KA TM  2.0 ADJ F1", "830226": "63A 3P 16KA TM  2.0 ADJ F1",
+      "830227": "80A 3P 16KA TM  2.0 ADJ F1", "830228": "100A 3P 16KA TM  2.0 ADJ F1", "830229": "125A 3P 16KA TM  2.0 ADJ F1",
+      "830235": "16A 4P 16KA TM  2.0 ADJ F1", "830236": "25A 4P 16KA TM  2.0 ADJ F1", "830237": "32A 4P 16KA TM  2.0 ADJ F1",
+      "830238": "40A 4P 16KA TM  2.0 ADJ F1", "830239": "50A 4P 16KA TM  2.0 ADJ F1", "830240": "63A 4P 16KA TM  2.0 ADJ F1",
+      "830241": "80A 4P 16KA TM  2.0 ADJ F1", "830242": "100A 4P 16KA TM  2.0 ADJ F1", "830243": "125A 4P 16KA TM  2.0 ADJ F1",
+      "830251": "16A 3P 25KA TM  2.0 ADJ F1", "830252": "25A 3P 25KA TM  2.0 ADJ F1", "830256": "63A 3P 25KA TM  2.0 ADJ F1",
+      "830257": "80A 3P 25KA TM  2.0 ADJ F1", "830258": "100A 3P 25KA TM  2.0 ADJ F1", "830259": "125A 3P 25KA TM  2.0 ADJ F1",
+      "830265": "16A 4P 25KA TM  2.0 ADJ F1", "830266": "25A 4P 25KA TM  2.0 ADJ F1", "830267": "32A 4P 25KA TM  2.0 ADJ F1",
+      "830268": "40A 4P 25KA TM  2.0 ADJ F1", "830269": "50A 4P 25KA TM  2.0 ADJ F1", "830270": "63A 4P 25KA TM  2.0 ADJ F1",
+      "830271": "80A 4P 25KA TM  2.0 ADJ F1", "830272": "100A 4P 25KA TM  2.0 ADJ F1", "830273": "125A 4P 25KA TM  2.0 ADJ F1",
+      "830280": "160A 3P 16KA TM  2.0 ADJ F2", "830281": "200A 3P 16KA TM  2.0 ADJ F2", "830282": "250A 3P 16KA TM  2.0 ADJ F2",
+      "830285": "160A 4P 16KA TM  2.0 ADJ F2", "830286": "200A 4P 16KA TM  2.0 ADJ F2", "830287": "250A 4P 16KA TM  2.0 ADJ F2",
+      "830290": "160A 3P 25KA TM  2.0 ADJ F2", "830291": "200A 3P 25KA TM  2.0 ADJ F2", "830292": "250A 3P 25KA TM  2.0 ADJ F2",
+      "830295": "160A 4P 25KA TM  2.0 ADJ F2", "830296": "200A 4P 25KA TM  2.0 ADJ F2", "830297": "250A 4P 25KA TM  2.0 ADJ F2",
+      "830305": "16A 3P 36KA TM  2.0 ADJ F3", "830306": "25A 3P 36KA TM  2.0 ADJ F3", "830307": "32A 3P 36KA TM  2.0 ADJ F3",
+      "830308": "40A 3P 36KA TM  2.0 ADJ F3", "830309": "50A 3P 36KA TM  2.0 ADJ F3", "830311": "80A 3P 36KA TM  2.0 ADJ F3",
+      "830314": "160A 3P 36KA TM  2.0 ADJ F3", "830315": "200A 3P 36KA TM  2.0 ADJ F3", "830316": "250A 3P 36KA TM  2.0 ADJ F3",
+      "830325": "16A 4P 36KA TM  2.0 ADJ F3", "830326": "25A 4P 36KA TM  2.0 ADJ F3", "830327": "32A 4P 36KA TM  2.0 ADJ F3",
+      "830328": "40A 4P 36KA TM  2.0 ADJ F3", "830329": "50A 4P 36KA TM  2.0 ADJ F3", "830330": "63A 4P 36KA TM  2.0 ADJ F3",
+      "830331": "80A 4P 36KA TM  2.0 ADJ F3", "830332": "100A 4P 36KA TM  2.0 ADJ F3", "830333": "125A 4P 36KA TM  2.0 ADJ F3",
+      "830334": "160A 4P 36KA TM  2.0 ADJ F3", "830335": "200A 4P 36KA TM  2.0 ADJ F3", "830336": "250A 4P 36KA TM  2.0 ADJ F3",
+      "830345": "16A 3P 50KA TM  2.0 ADJ F3", "830346": "25A 3P 50KA TM  2.0 ADJ F3", "830347": "32A 3P 50KA TM  2.0 ADJ F3",
+      "830348": "40A 3P 50KA TM  2.0 ADJ F3", "830349": "50A 3P 50KA TM  2.0 ADJ F3", "830350": "63A 3P 50KA TM  2.0 ADJ F3",
+      "830351": "80A 3P 50KA TM  2.0 ADJ F3", "830352": "100A 3P 50KA TM  2.0 ADJ F3", "830353": "125A 3P 50KA TM  2.0 ADJ F3",
+      "830354": "160A 3P 50KA TM  2.0 ADJ F3", "830355": "200A 3P 50KA TM  2.0 ADJ F3", "830356": "250A 3P 50KA TM  2.0 ADJ F3",
+      "830365": "16A 4P 50KA TM  2.0 ADJ F3", "830366": "25A 4P 50KA TM  2.0 ADJ F3", "830367": "32A 4P 50KA TM  2.0 ADJ F3",
+      "830368": "40A 4P 50KA TM  2.0 ADJ F3", "830369": "50A 4P 50KA TM  2.0 ADJ F3", "830370": "63A 4P 50KA TM  2.0 ADJ F3",
+      "830371": "80A 4P 50KA TM  2.0 ADJ F3", "830372": "100A 4P 50KA TM  2.0 ADJ F3", "830373": "125A 4P 50KA TM  2.0 ADJ F3",
+      "830374": "160A 4P 50KA TM  2.0 ADJ F3", "830375": "200A 4P 50KA TM  2.0 ADJ F3", "830376": "250A 4P 50KA TM  2.0 ADJ F3",
+      "830386": "400A 3P 25KA TM  2.0 ADJ F4", "830387": "315A 4P 25KA TM  2.0 ADJ F4", "830388": "400A 4P 25KA TM  2.0 ADJ F4",
+      "830390": "315A 3P 36KA TM  2.0 ADJ F4", "830391": "400A 3P 36KA TM  2.0 ADJ F4", "830395": "315A 4P 36KA TM  2.0 ADJ F4",
+      "830396": "400A 4P 36KA TM  2.0 ADJ F4", "830397": "500A 4P 36KA TM  2.0 ADJ F4", "830398": "630A 4P 36KA TM  2.0 ADJ F4",
+      "830400": "315A 3P 50KA TM  2.0 ADJ F4", "830401": "400A 3P 50KA TM  2.0 ADJ F4", "830402": "500A 3P 50KA TM  2.0 ADJ F4",
+      "830403": "630A 3P 50KA TM  2.0 ADJ F4", "830405": "315A 4P 50KA TM  2.0 ADJ F4", "830406": "400A 4P 50KA TM  2.0 ADJ F4",
+      "830407": "500A 4P 50KA TM  2.0 ADJ F4", "830408": "630A 4P 50KA TM  2.0 ADJ F4", "830413": "800A 4P 36KA TM  2.0 ADJ F5",
+      "830414": "1000A 4P 36KA TM  2.0 ADJ F5", "830415": "1250A 4P 36KA TM  2.0 ADJ F5", "830416": "800A 3P 50KA TM  2.0 ADJ F5",
+      "830417": "1000A 3P 50KA TM  2.0 ADJ F5", "830418": "1250A 3P 50KA TM  2.0 ADJ F5", "830419": "800A 4P 50KA TM  2.0 ADJ F5",
+      "830420": "1000A 4P 50KA TM  2.0 ADJ F5", "830421": "1250A 4P 50KA TM  2.0 ADJ F5", "830430": "40A 3P 36KA ELE  2.1 S2 F3",
+      "830431": "100A 3P 36KA ELE  2.1 S2 F3", "830432": "160A 3P 36KA ELE  2.1 S2 F3", "830433": "250A 3P 36KA ELE  2.1 S2 F3",
+      "830440": "40A 4P 36KA ELE  2.1 S2 F3", "830441": "100A 4P 36KA ELE  2.1 S2 F3", "830442": "160A 4P 36KA ELE  2.1 S2 F3",
+      "830443": "250A 4P 36KA ELE  2.1 S2 F3", "830450": "40A 3P 50KA ELE  2.1 S2 F3", "830451": "100A 3P 50KA ELE  2.1 S2 F3",
+      "830452": "160A 3P 50KA ELE  2.1 S2 F3", "830453": "250A 3P 50KA ELE  2.1 S2 F3", "830460": "40A 4P 50KA ELE  2.1 S2 F3",
+      "830461": "100A 4P 50KA ELE  2.1 S2 F3", "830462": "160A 4P 50KA ELE  2.1 S2 F3", "830463": "250A 4P 50KA ELE  2.1 S2 F3",
+      "830470": "40A 3P 36KA ELE  2.2 SG F3", "830471": "100A 3P 36KA ELE  2.2 SG F3", "830472": "160A 3P 36KA ELE  2.2 SG F3",
+      "830473": "250A 3P 36KA ELE  2.2 SG F3", "830480": "40A 4P 36KA ELE  2.2 SG F3", "830481": "100A 4P 36KA ELE  2.2 SG F3",
+      "830482": "160A 4P 36KA ELE  2.2 SG F3", "830483": "250A 4P 36KA ELE  2.2 SG F3", "830490": "40A 3P 50KA ELE  2.2 SG F3",
+      "830491": "100A 3P 50KA ELE  2.2 SG F3", "830492": "160A 3P 50KA ELE  2.2 SG F3", "830493": "250A 3P 50KA ELE  2.2 SG F3",
+      "830500": "40A 4P 50KA ELE  2.2 SG F3", "830501": "100A 4P 50KA ELE  2.2 SG F3", "830502": "160A 4P 50KA ELE  2.2 SG F3",
+      "830503": "250A 4P 50KA ELE  2.2 SG F3", "830510": "400A 3P 36KA ELE  2.1 S2 F4", "830511": "630A 3P 36KA ELE  2.1 S2 F4",
+      "830512": "400A 4P 36KA ELE  2.1 S2 F4", "830513": "630A 4P 36KA ELE  2.1 S2 F4", "830514": "400A 3P 50KA ELE  2.1 S2 F4",
+      "830515": "630A 3P 50KA ELE  2.1 S2 F4", "830516": "400A 4P 50KA ELE  2.1 S2 F4", "830517": "630A 4P 50KA ELE  2.1 S2 F4",
+      "830520": "400A 3P 36KA ELE  2.2 SG F4", "830521": "630A 3P 36KA ELE  2.2 SG F4", "830522": "400A 4P 36KA ELE  2.2 SG F4",
+      "830523": "630A 4P 36KA ELE  2.2 SG F4", "830524": "400A 3P 50KA ELE  2.2 SG F4", "830525": "630A 3P 50KA ELE  2.2 SG F4",
+      "830526": "400A 4P 50KA ELE  2.2 SG F4", "830527": "630A 4P 50KA ELE  2.2 SG F4", "830540": "800A 3P 36KA ELE  2.1 S2 F5",
+      "830541": "1250A 3P 36KA ELE  2.1 S2 F5", "830543": "1250A 4P 36KA ELE  2.1 S2 F5", "830544": "800A 3P 50KA ELE  2.1 S2 F5",
+      "830545": "1250A 3P 50KA ELE  2.1 S2 F5", "830546": "800A 4P 50KA ELE  2.1 S2 F5", "830547": "1250A 4P 50KA ELE  2.1 S2 F5",
+      "830550": "800A 3P 36KA ELE  2.2 SG F5", "830551": "1250A 3P 36KA ELE  2.2 SG F5", "830552": "800A 4P 36KA ELE  2.2 SG F5",
+      "830553": "1250A 4P 36KA ELE  2.2 SG F5", "830554": "800A 3P 50KA ELE  2.2 SG F5", "830555": "1250A 3P 50KA ELE  2.2 SG F5",
+      "830556": "800A 4P 50KA ELE  2.2 SG F5", "830557": "1250A 4P 50KA ELE  2.2 SG F5", "830602": "SHUNT TRIP 24V AC/DC F1 F2 F3",
+      "830603": "SHUNT TRIP 110V AC/DC F1 F2 F3", "830604": "SHUNT TRIP 230V AC/DC F1 F2 F3", "830605": "SHUNT TRIP 415V AC/DC F1 F2 F3",
+      "830606": "UNDERVOLTAGE  24 V DC F1 F2 F3", "830607": "UNDERVOLTAGE 110V AC F1 F2 F3", "830608": "UNDERVOLTAGE 230V AC F1 F2 F3",
+      "830609": "UNDERVOLTAGE 415V AC F1 F2 F3", "830611": "DIRECT RH FRAME F1", "830612": "VD RH FRAME F1",
+      "830613": "RONIS LOCK FOR DIR RH F1 F2 F3", "830614": "RONIS LOCK FOR VD RH F1 F2 F3", "830615": "PADLOCK OFF POSITION F1 F2 F3",
+      "830616": "PHASE INSULATOR 3P F1 F2", "830617": "PHASE INSULATOR 4P F1 F2", "830619": "SPREADER 4P F1",
+      "830620": "CAGES 3P F1 UPTO 50A", "830621": "CAGES 4P F1 UPTO 50A", "830623": "CAGES 4P F1 FROM 63A TO 100A",
+      "830624": "CAGES 3P F1 125A", "830625": "CAGES 4P F1 125A", "830627": "VD RH FRAME F2 F3",
+      "830628": "PHASE INSULATOR 3P F3", "830629": "PHASE INSULATOR 4P F3", "830630": "CAGES 3P F2",
+      "830631": "CAGES 4P F2", "830633": "SPREADER 4P F2 F3", "830634": "CAGES 3P F3",
+      "830635": "CAGES 4P F3", "830642": "SHUNT TRIP 24V AC/DC F4 F5", "830643": "SHUNT TRIP 110V AC/DC F4 F5",
+      "830644": "SHUNT TRIP 230V AC/DC F4 F5", "830645": "SHUNT TRIP 415V AC/DC F4 F5", "830646": "UNDERVOLTAGE  24 V DC F4 F5",
+      "830647": "UNDERVOLTAGE 110V AC F4 F5", "830648": "UNDERVOLTAGE 230V AC F4 F5", "830649": "UNDERVOLTAGE 415V AC F4 F5",
+      "830652": "VD RH FRAME F4", "830653": "RONIS LOCK FOR VD RH F4", "830654": "PADLOCK OFF POSITION F4",
+      "830655": "PHASE INSULATOR 3P F4", "830656": "PHASE INSULATOR 4P F4", "830657": "TERMINAL COVER 3P F4",
+      "830658": "TERMINAL COVER 4P F4", "830661": "CAGES 3P F4", "830662": "CAGES 4P F4",
+      "830671": "DIRECT RH FRAME F5", "830672": "VD RH FRAME F5", "830673": "RONIS LOCK FOR VD RH F5",
+      "830674": "PADLOCK OFF POSITION F5", "830675": "PHASE INSULATOR 3P F5", "830677": "TERMINAL COVER 3P F5",
+      "830678": "TERMINAL COVER 4P F5", "830679": "TERMINAL SHIELD 3P F5", "830680": "TERMINAL SHIELD 4P F5",
+      "830681": "SPREADER 3P F5 800/1000A", "830682": "SPREADER 4P F5 800/1000A", "830683": "CAGES 3P F5",
+      "830684": "CAGES 4P F5", "830685": "SPREADER 3P F5 1250A", "830686": "SPREADER 4P F5 1250A",
+      "830691": "AUXILIARY CONTACT F1 F2 F3", "830692": "ALARM CONTACT F1 F2 F3", "830693": "AUXILIARY/ALARM CONTACT F4 F5",
+      "830694": "AUX./ALARM CONTACT F1 F2 F3", "830701": "16A 3P 10KA TM  1.0  F1 MCCB", "830702": "25A 3P 10KA TM  1.0  F1 MCCB",
+      "830703": "32A 3P 10KA TM  1.0  F1 MCCB", "830704": "40A 3P 10KA TM  1.0  F1 MCCB", "830705": "50A 3P 10KA TM  1.0  F1 MCCB",
+      "830707": "80A 3P 10KA TM  1.0  F1 MCCB", "830708": "100A 3P 10KA TM  1.0  F1 MCCB", "830709": "125A 3P 10KA TM  1.0  F1 MCCB",
+      "830710": "16A 4P 10KA TM  1.0  F1 MCCB", "830711": "25A 4P 10KA TM  1.0  F1 MCCB", "830712": "32A 4P 10KA TM  1.0  F1 MCCB",
+      "830713": "40A 4P 10KA TM  1.0  F1 MCCB", "830714": "50A 4P 10KA TM  1.0  F1 MCCB", "830715": "63A 4P 10KA TM  1.0  F1 MCCB",
+      "830716": "80A 4P 10KA TM  1.0  F1 MCCB", "830717": "100A 4P 10KA TM  1.0  F1 MCCB", "830718": "125A 4P 10KA TM  1.0  F1 MCCB",
+      "830796": "32A 3P OPTIUM TM FIX 16KA MCCB", "830797": "32A 4P OPTIUM TM FIX 16KA MCCB", "830798": "63A 3P OPTIUM TM 16KA MCCB",
+      "830799": "63A 4P OPTIUM TM 16KA MCCB", "830800": "80A 3P 16KA TM 1.0 F1 FIX COMB", "830801": "100A 3P 16KA TM  1.0 F1 COMBO",
+      "830802": "125A 3P 16KA TM 1.0 F1 COMBO", "830803": "80A 4P 16KA TM 1.0 F1 FIX COMB", "830804": "100A 4P 16KA TM 1.0 F1 COMBO",
+      "830805": "125A 4P 16KA TM 1.0 F1 COMBO", "850002": "9A 3P 24V DC  1 NO", "850003": "9A 3P 48V AC  1 NO",
+      "850004": "9A 3P 48V DC  1 NO", "850005": "9A 3P 110V AC  1NO", "850006": "9A 3P 230V AC  1 NO",
+      "850012": "12A 3P 24V DC  1 NO", "850015": "12A 3P 110V AC  1 NO", "850016": "12A 3P 230V AC  1 NO",
+      "850021": "18A 3P 24V AC  1 NO", "850022": "18A 3P 24V DC  1 NO", "850023": "18A 3P 48V AC  1 NO",
+      "850024": "18A 3P 48V DC  1 NO", "850026": "18A 3P 230V AC  1 NO", "850031": "25A 3P 24V AC  1 NO",
+      "850033": "25A 3P 48V AC  1 NO", "850034": "25A 3P 48V DC  1 NO", "850036": "25A 3P 230V AC  1 NO",
+      "850037": "25A 3P 415V AC  1 NO", "850042": "32A 3P 24V DC  1 NO", "850045": "32A 3P 110V AC  1 NO",
+      "850046": "32A 3P 230V AC  1 NO", "850101": "9A 3P 24V AC  1 NC", "850102": "9A 3P 24V DC  1 NC",
+      "850105": "9A 3P 110V AC  1 NC", "850106": "9A 3P 230V AC  1 NC", "850107": "9A 3P 415V AC  1 NC",
+      "850111": "12A 3P 24V AC  1 NC", "850112": "12A 3P 24V DC  1NC", "850115": "12A 3P 110V AC  1 NC",
+      "850116": "12A 3P 230V AC  1 NC", "850117": "12A 3P 415V AC  1 NC", "850121": "18A 3P 24V AC  1 NC",
+      "850125": "18A 3P 110V AC  1 NC", "850126": "18A 3P 230V AC  1 NC", "850127": "18A 3P 415V AC  1 NC",
+      "850131": "25A 3P 24V AC  1 NC", "850133": "25A 3P 48V AC  1 NC", "850135": "25A 3P 110V AC  1 NC",
+      "850136": "25A 3P 230V AC  1 NC", "850137": "25A 3P 415V AC  1 NC", "850141": "32A 3P 24V AC  1 NC",
+      "850146": "32A 3P 230V AC  1 NC", "850147": "32A 3P 415V AC  1 NC", "850155": "40A 3P 110V AC  1 NO + 1 NC",
+      "850156": "40A 3P 230V AC  1 NO + 1 NC", "850163": "50A 3P 48V AC  1 NO + 1 NC", "850166": "50A 3P 230V AC  1 NO + 1 NC",
+      "850175": "65A 3P 110V AC  1 NO + 1 NC", "850176": "65A 3P 230V AC  1 NO + 1 NC", "850185": "80A 3P 110V AC  1 NO + 1 NC",
+      "850195": "95A 3P 110V AC  1 NO + 1 NC", "850196": "95A 3P 230V AC  1 NO + 1 NC", "850201": "115A 3P 24V AC",
+      "850206": "115A 3P 230V AC", "850207": "115A 3P 415V AC", "850216": "150A 3P 230V AC",
+      "850225": "185A 3P 110V AC", "850226": "185A 3P 230V AC", "850227": "185A 3P 415V AC",
+      "850236": "225A 3P 230V AC", "850237": "225A 3P 415V AC", "850246": "265A 3P 230V AC",
+      "850256": "330A 3P 230V AC", "850276": "500A 3P 230V AC", "850306": "9A 4P 230VAC",
+      "850316": "12A 4P 230VAC", "850323": "25A 4P 48VAC", "850326": "25A 4P 230VAC",
+      "850327": "25A 4P 415VAC", "850337": "40A 4P 415VAC", "850355": "65A 4P 110VAC",
+      "850367": "80A 4P 415VAC", "850376": "95A 4P 230VAC", "850416": "225A 4P 230VAC",
+      "850426": "400A 4P 230VAC", "850436": "500A 4P 230VAC", "850502": "9A 4P 24 V DC",
+      "850511": "12A 4P 24V AC", "850516": "12A 4P 230VAC", "850526": "25A 4P 230VAC",
+      "850537": "40A 4P 415VAC", "850557": "65A 4P 415VAC", "850586": "115A 4P 230V AC 2 NO + 2 NC",
+      "850606": "185A 4P 230V AC 2 NO + 2 NC", "850705": "9A 3P 110V AC Mini  1 NO", "850706": "9A 3P 230V AC Mini  1 NO",
+      "850707": "9A 3P 415V AC Mini  1 NO", "850715": "12A 3P 110V AC Mini  1 NO", "850716": "12A 3P 230V AC Mini  1 NO",
+      "850725": "9A 3P 110V AC Mini  1 NC", "850726": "9A 3P 230V AC Mini  1 NC", "850736": "12A 3P 230V AC Mini  1 NC",
+      "850751": "9A 4P 230V AC Mini  4NO", "850771": "9A 4P 230V AC Mini  2NO+2NC", "850772": "9A 4P 415V AC Mini  2NO+2NC",
+      "850804": "12kVAR Cap. duty 230V AC 2NO", "850805": "12kVAR Cap. duty 415V AC 2NO", "850814": "16kVAR Cap. duty 230V AC   2NO",
+      "850815": "16kVAR Cap. duty 415V AC  2NO", "850824": "20kVAR Cap. duty 230V AC  2NO", "850825": "20kVAR Cap. duty 415V AC  2NO",
+      "850834": "25kVAR C.Duty 230VAC  2NO+1NC", "850835": "25kVAR C.Duty 415VAC  2NO+1NC", "850844": "30kVAR C.Duty 230VAC  2NO+1NC",
+      "850845": "30kVAR C.Duty 415VAC   2NO+1NC", "850854": "37kVAR C.Duty 230VAC  2NO+1NC", "850864": "45kVAR C.Duty 230VAC   2NO+1NC",
+      "850874": "50kVAR C.Duty 230VAC  2NO+1NC", "850875": "50kVAR C.Duty 415VAC  2NO+1NC", "850881": "Control relay 24VAC 4NO",
+      "850885": "Control relay 110VAC 4NO", "850886": "Control relay 230V AC 4NO", "850896": "Control relay 230VAC 3NO + 1NC",
+      "850901": "Control relay 24VAC 2NO + 2NC", "850902": "Control relay 24 VDC 2NO + 2NC", "850906": "Control relay 230VAC 2NO + 2NC",
+      "851002": "1NO+1NC Aux. Contact F Mountd.", "851005": "3NO+1NC Aux. Contact F Mountd.", "851007": "1NO+3NC Aux. Contact F Mountd.",
+      "851008": "4NC Aux. Contact F Mountd.", "851011": "Mech. Intlck  9 to 32A Cont.", "851013": "Mech. Intlck 115 to 150A Cont.",
+      "851014": "Mech. Intlck 185 to 225A Cont.", "851022": "Timer block for 0.1 to 30 sec", "851023": "Timer block for 10 to 180 sec",
+      "851025": "Timer block for 0.1 to 30 sec", "851026": "Timer block for 10 to 180 sec", "851031": "coil 24V AC for 9 to 18A",
+      "851041": "coil 48VAC for 9 to 18 A", "851051": "coil 110VAC for 9 to 18 A", "851061": "coil 240VAC for 9 to 18 A",
+      "851062": "coil 240VAC for 25 to 32 A", "851064": "coil 240VAC for 115 to 150 A", "851065": "coil 240VAC for 185 to 225 A",
+      "851066": "coil 240VAC for 265 to 330 A", "851067": "coil 240VAC for 400 A", "851068": "coil 240VAC for 500 A",
+      "851069": "coil 240VAC for 630 A", "851071": "coil 415VAC for 9 to 18 A", "851072": "coil 415VAC for 25 to 32 A",
+      "851073": "coil 415VAC for 40 to 95 A", "851074": "coil 415VAC for 115 to 150 A", "851076": "coil 415VAC for 265 to 330 A",
+      "851077": "coil 415VAC for 400 A", "851081": "coil 24 V DC for 9 to 18 A", "851091": "coil 48 V DC for 9 to 18 A",
+      "851121": "2 NO A/contact  F Mountd. Mini", "851122": "1NO+1NC A/Cont. F Mountd. Mini", "851123": "2NC A/contact  F Mountd. Mini",
+      "851124": "4 NO A/contact  F Mountd. Mini", "851126": "2NO+2NC A/Cont. F Mountd. Mini", "851127": "1NO+3NC A/Cont. F Mountd. Mini",
+      "851128": "4NC Aux. Cont.  F Mountd. Mini", "851156": "1.0-1.6A Frame 1 TOR", "851158": "1.6-2.5A Frame 1 TOR",
+      "851159": "2.5-4.0A Frame 1 TOR", "851160": "4.0-6.0A Frame 1 TOR", "851161": "5.5-8.0A Frame 1 TOR",
+      "851162": "7.0-10.0A Frame 1 TOR", "851163": "9.0-13.0A Frame 1 TOR", "851164": "12.0-18.0A Frame 1 TOR",
+      "851165": "17.0-25.0A Frame 1 TOR", "851166": "23.0-32.0A Frame 2 TOR", "851167": "28.0-36.0A Frame 2 TOR",
+      "851169": "30.0-40.0A Frame 3 TOR", "851171": "48.0-65.0A Frame 3 TOR", "851172": "55.0-70.0A Frame 3 TOR",
+      "851173": "63.0-80.0A Frame 3 TOR", "851174": "80.0-93.0A Frame 3 TOR", "851176": "48-80A Frame 4 TOR",
+      "851179": "110-150A Frame 4 TOR", "851191": "Relay 36A frame Mount. Bracket", "851192": "Relay 93A frame Mount. Bracket",
+      "851205": "0.54-0.8A Mini TOR", "851206": "0.8-1.2A Mini TOR", "851208": "1.8-2.6A Mini TOR",
+      "851209": "2.6-3.7A Mini TOR", "851210": "3.7-5.5A Mini TOR", "851211": "5.5-8.0A Mini TOR",
+      "851213": "9.0-13.0A Mini TOR", "851223": "MPCB 0.4A Adj. Range 0.25-0.4", "851224": "MPCB 0.63A Adj.  0.4-0.63",
+      "851225": "MPCB 1A Adj. Range 0.63-1", "851226": "MPCB 1.6A Adj. Range 1-1.6", "851227": "MPCB 2.5A Adj. Range 1.6-2.5",
+      "851228": "MPCB 4A Adj. Range 2.5-4", "851229": "MPCB 6.3A Adj. Range 4-6.3", "851230": "MPCB 10A Adj. Range 6-10",
+      "851231": "MPCB 14A Adj. Range 9-14", "851232": "MPCB 18A Adj. Range 13-18", "851233": "MPCB 23A  Adj. Range 17-23",
+      "851234": "MPCB 25A Adj. Range 20-25", "851235": "MPCB 32A Adj. Range 24-32", "851236": "MPCB 40A Adj. Range 25-40",
+      "851237": "MPCB 63A Adj. Range 40-63", "851238": "MPCB 80A Adj. Range 56-80", "851271": "1NO+1NC Aux. Contact Top",
+      "851272": "2 NO Aux. Contact Top", "810300": "1/2 WAY  PLASTIC ENCLOSURE", "810301": "3/4 WAY  PLASTIC ENCLOSURE",
+      "811977": "1/2 WAY PLASTIC ENCLOSURE", "811978": "3/4 WAY PLASTIC ENCLOSURE", "811995": "FORK TYPE INSU. BUSBAR -6W DB",
+      "811997": "FORK TYPE INSU. BUSBAR 10W DB", "812014": "CEB TPN DD 16W DB", "812015": "CEB VTPN MCB/VTPN MCCB I/C DD",
+      "812016": "OPTIPRO CEB FLEXY DD 14", "860713DEL": "FUSE 00-80A DIN(0890024046)", "860714DEL": "FUSE 00-100A DIN(0890021546)",
+      "860858DEL": "Size01 DIN 160A HRC Fuse Link", "860859DEL": "Size01 DIN 200A HRC Fuse Link", "861007DEL": "Size02 DIN 315A HRC Fuse Link",
+      "861010DEL": "Size02 DIN 400A HRC Fuse Link", "861157DEL": "Size03 DIN 630A HRC Fuse Link", "880299": "PREWIRED SPN 6W (91005042,01)",
+      "880300": "PREWIRED SPN 8W (91005042,01)", "880301": "PREWIRED SPN 12W (91005042,01)", "880302": "PREWIRED SPN 16W (91005042,01)",
+      "880303": "PREWIRED TPN 6W (92008293,01)", "880304": "PREWIRED TPN 8W (92008293,01)", "880305": "PREWIRED TPN 12W (92008295,01)",
+      "880306": "PREWIRED VTPN 4W (92008294,01)", "880307": "PREWIRED VTPN 8W (92008294,01)", "880308": "PREWIRED VTPN 12W(92008294,01)",
+      "880309": "SPECIAL DB TV&TEL(91005060,00)", "880310": "SPN PF 4W DB CT DWG9105065", "880311": "SPN PF 6W DB CT DWG9105065",
+      "880312": "SPN PF 8W DB CT DWG9105065", "880313": "SPN PF 12W DB CT DWG9105065", "880314": "SPN PF 4W DB OPTI. DWG9105065",
+      "880315": "SPN PF 6W DB OPTI. DWG9105065", "880316": "SPN PF 8W DB OPTI. DWG9105065", "880317": "SPN PF 12W DB OPTI. DWG9105065",
+      "880318": "VTPN PF 4W DB CT DWG92008330", "880319": "VTPN PF 6W DB CT DWG92008330", "880320": "VTPN PF 8W DB CT DWG92008330",
+      "880321": "VTPN PF 12W DB CT DWG92008330", "880322": "VTPN PF 4W DB OPTI DWG92008329", "880323": "VTPN PF 6W DB OPTI DWG92008329",
+      "880324": "VTPN PF 8W DB OPTI DWG92008329", "880325": "VTPN PF 12WDB OPTI DWG92008329", "CLPI1227": "LDB DRWG NO. 17770219-C1",
+      "CLPI1228": "LP - 01 WD-17920619-B1", "CLPI1229": "LP - 02 WD-17920619-B2", "CLPI1233": "ELP - 01 WD-17920619-B3",
+      "CLPI1238": "DCDB - 01 WD-17920619-L", "CLPI1239": "DCJB - 01 WD-17920619-M", "CLPI1243": "MOBILE CHARG. DB DRG91004934-A",
+      "CLPO1221": "LP TAGN0 PDB 503 DRWG17830419C", "CLPO1222": "LP TAG N0 PP02P DRWG17830419B1", "CLPO1223": "LP TAG N0 PP01 DRWG.17830419 B",
+      "CLPO1224": "LP ELP03 EL DRWG.17830419 A1", "CLPO1225": "LP ELP01 EL DRWG.17830419 A", "CLPO1230": "OLP - 01 WD-17920619-H",
+      "CLPO1231": "OLP - 02 WD-17920619-E1", "CLPO1232": "OLP - 03 WD-17920619-F", "CLPO1234": "EOLP - 01 WD-17920619-E2",
+      "CLPO1235": "EOLP - 02 WD-17920619-E3", "CME04452": "SPECIAL MCCB ENC (91005036,01)", "CPPI1200": "BUSBAR CHAMBER DRG. 82005323",
+      "CPPI1226": "FP 2100005009 DRG 82005229 R05", "CPPI1236": "PP - 01 WD-17920619-D", "CPPI1237": "PP - 02 WD-17920619-K",
+      "CPPI1240": "3BYN33418021-DB08", "CPPI1241": "3BYN33418021-DB06", "CPPI1244": "LOADBANK 250A 4W DD (82005385)",
+      "CPPI1245": "LOADBANK 400A 8W DD (82005382)", "CPPI1246": "100KVA LTDB DRWG.16290416-D", "CPP1I124": "3BYN33418021-DB07",
+      "CPTD6443": "PREWIRED TPN 6W (92008292,00)", "CPT04445": "SPECIAL DB 12W (91005048,00)", "CPT06444": "SPECIAL DB 18W (91005049,00)",
+      "CSD06448": "SPECIAL SPN 6W (91005032,01)", "CSD12449": "SPECIAL SPN 12W (91005033,01)", "CSPS1446": "SPECIAL SP P&S (91005034,01)",
+      "CTD04441": "SPECIAL TPN 4W (92008291.00)", "CTD06442": "SPECIAL TPN 6W (92008291.00)", "CTD08451": "SPECIAL TPN 8W (92008288,01)",
+      "CTD12450": "SPECIAL TPN 12W (92008289,01)", "CTPS3447": "SPECIAL TP P&S (91005035,01)", "SD6872": "7 SEG. 4W TPN DB DRG- 82005364",
+      "SD6873": "7 SEG. 4W TPN DB DRG- 82005366", "SD6875": "7 SEG. 4W TPN DB DRG- 82005367", "SD6876": "7 SEG. 6W TPN DB DRG- 82005368",
+      "SD6877": "7 SEG. 6W TPN DB DRG- 82005369", "SD6878": "7 SEG. 6W TPN DB DRG- 82005370", "SD6879": "7 SEG. 6W TPN DB DRG- 82005371",
+      "SD6880": "7 SEG. 6W TPN DB DRG- 82005372", "SD6881": "7 SEG. 8W TPN DB DRG- 82005373", "SD6882": "7 SEG. 8W TPN DB DRG- 82005374",
+      "SD6883": "7 SEG. 8W TPN DB DRG- 82005375", "TDA45164": "TS DIGITAL ASTRO 16A 230V 2CO", "811807SI": "SPL. SPN DB 8W WITH INDI.",
+      "811809S": "SPL. SPN DB 16W W/O INDI.", "811840W": "OPTIPRO 4W TPN DB WIRE SET", "811844NI": "SPL 8W TPN DB DWG(88003042_NL)",
+      "811870SI": "SPL VTPN MCB DD 4W WITH INDI.", "811889S": "SPL. VTPN MCCB 125D 6W DB", "811895S": "SPL. VTPN MCCB 250A 8W DB",
+      "811925SI": "SPL. 7 SEG. 4W WITH INDI.", "811927S": "SPL. 7 SEG. 8W W/O INDI.", "811927SI": "SPL. 7 SEG. 8W WITH INDI.",
+      "811928SI": "SPL. 7 SEG. 12W WITH INDI.", "811998": "PPI HORIZONTAL (12+2)W", "811999": "OPTIPRO COMMUNICATION DB",
+      "82005400": "SPL LB 8W SD 250A(DRG82005400)", "880326": "SPN DB 16WAY (1+4) IN 1.6MM", "880483": "SPECIAL DB TV&TEL(91005075,00)",
+      "880484": "SPECIAL DB TV&TEL(91005076,00)", "880485": "SPECIAL DB TV&TEL(91005058,00)", "880486": "SPN PF DD DB 10WAY (2+8)",
+      "889976": "FOC SPARES/REPLACEMENTS-1", "889977": "FOC SPARES/REPLACEMENTS-2", "889978": "FOC SPARES/REPLACEMENTS-3",
+      "889979": "FOC SPARES/REPLACEMENTS-4", "889980": "FOC SPARES/REPLACEMENTS-5", "889981": "FOC SPARES/REPLACEMENTS-6",
+      "889982": "FOC SPARES/REPLACEMENTS-7", "889983": "FOC SPARES/REPLACEMENTS-8", "889984": "FOC SPARES/REPLACEMENTS-9",
+      "889985": "FOC SPARES/REPLACEMENTS-10", "889986": "FOC SPARES/REPLACEMENTS-11", "889987": "FOC SPARES/REPLACEMENTS-12",
+      "889988": "FOC SPARES/REPLACEMENTS-13", "889989": "FOC SPARES/REPLACEMENTS-14", "889990": "FOC SPARES/REPLACEMENTS-15",
+      "889991": "FOC SPARES/REPLACEMENTS-16", "889992": "FOC SPARES/REPLACEMENTS-17", "889993": "FOC SPARES/REPLACEMENTS-18",
+      "889994": "FOC SPARES/REPLACEMENTS-19", "889995": "FOC SPARES/REPLACEMENTS-20", "889996": "Generic Code",
+      "889997": "FOC SPARES/REPLACEMENTS-22", "889998": "FOC SPARES/REPLACEMENTS-23", "889999": "FOC SPARES/REPLACEMENTS-24",
+      "890000": "FOC SPARES/REPLACEMENTS-25", "800052": "Glint - 2 MODULE BLANK", "800152": "Elvira - 2 MODULE BLANK PLATE",
+      "800156": "25A MINI MCB SP C CURVE", "800157": "32A MINI MCB SP C CURVE", "800177": "METAL FLUSH BOX 8 M(VERTICAL)",
+      "800185": "PLASTIC SURFACE BOX - 12 M", "800187": "PLASTIC SURFACE BOX - 8(V) M", "810354": "VTPN MCB I/C SD 6 WAY  DB",
+      "810359": "VTPN MCB I/C DD 4 WAY  DB", "810436": "VTPN 125A  MCCB I/C DD 4W", "810437": "VTPN 125A  MCCB I/C DD 6W",
+      "810438": "VTPN 125A  MCCB I/C DD 8W", "810439": "VTPN 125A  MCCB I/C DD 12W", "810446": "VTPN 250A  MCCB I/C DD 4W",
+      "810447": "VTPN 250A  MCCB I/C DD 6W", "810448": "VTPN 250A  MCCB I/C DD 8W", "810449": "VTPN 250A  MCCB I/C DD 12W",
+      "811133": "80A SP C  AC CIRCUIT BREAKER", "811134": "100A SP C  AC CIRCUIT BREAKER", "811135": "125A SP C  AC CIRCUIT BREAKER",
+      "811177": "80A DP C  AC Circuit Breaker", "811178": "100A DP C  AC Circuit Breaker", "811179": "125A DP C  AC Circuit Breaker",
+      "811199": "80A TP C  AC CIRCUIT BREAKER", "811200": "100A TP C  AC CIRCUIT BREAKER", "811201": "125A TP C  AC CIRCUIT BREAKER",
+      "811243": "80A FP C  AC CIRCUIT BREAKER", "811244": "100A FP C  AC CIRCUIT BREAKER", "811245": "125A FP C  AC CIRCUIT BREAKER",
+      "811580": "AUX. C/O SWITCH 1NO", "811581": "FAULT SIGNALLING CONTACT 1NC", "811582": "SHUNT TRIP 12V TO 48V AC/DC",
+      "811583": "SHUNT TRIP 110V TO 415V AC", "811584": "UNDERVOLTAGE 24V & 48V AC/DC", "811585": "OPTIPRO UNDERVOLTAGE 240V AC",
+      "811865": "VTPN MCB I/C SD 6 WAY  DB", "811975": "PPI TIER 8+2 WAY", "812005": "CEB SPN DD 14W DB",
+      "812006": "CEB SPN DD 16W DB", "812007": "CEB SPN DD 18W DB", "812008": "CEB TPN DD 4W 4 POLE I/C DB",
+      "812009": "CEB TPN DD 4W 8 POLE I/C DB", "812010": "CEB TPN DD 6W 8P/PPI HORI 4+2W", "812011": "CEB TPN DD 8W/PPI HORI 6+2W",
+      "812012": "CEB TPN DD 10W/PPI HORI 8+2W", "812013": "CEB TPN DD 12W DB", "812030": "FLEXY 14X2 W IP 54 OPTIPRO DB",
+      "820001": "630A 3P 50KA FIXED B1 OB ACB", "820002": "800A 3P 50KA FIXED B1 OB ACB", "820003": "1000A 3P 50KA FIXED B1 OB ACB",
+      "820004": "1250A 3P 50KA FIXED B1 OB ACB", "820005": "1600A 3P 50KA FIXED B1 OB ACB", "820006": "2000A 3P 50KA FIXED B1 OB ACB",
+      "820011": "630A 4P 50KA FIXED B1 OB ACB", "820013": "1000A 4P 50KA FIXED B1 OB ACB", "820014": "1250A 4P 50KA FIXED B1 OB ACB",
+      "820015": "1600A 4P 50KA  FIXED B1 ACB OB", "820016": "2000A 4P 50KA FIXED B1 OB ACB", "820021": "630A 3P 65KA FIXED B1 OB ACB",
+      "820022": "800A 3P 65KA FIXED B1 OB ACB", "820023": "1000A 3P 65KA FIXED B1 OB ACB", "820024": "1250A 3P 65KA FIXED B1 OB ACB",
+      "820025": "1600A 3P 65KA  FIXED B1 ACB OB", "820026": "2000A 3P 65KA  FIXED B1 ACB OB", "820034": "1250A 4P 65KA FIXED B1 OB ACB",
+      "820035": "1600A 4P 65KA FIXED B1 OB ACB", "820036": "2000A 4P 65KA FIXED B1 OB ACB", "820051": "3200A 3P 65KA FIXED B2 OB ACB",
+      "820101": "630A 3P 50KA D/O B1 OB ACB", "820102": "800A 3P 50KA D/O B1 OB ACB", "820103": "1000A 3P 50KA D/O B1 OB ACB",
+      "820104": "1250A 3P 50KA D/O B1 OB ACB", "820105": "1600A 3P 50KA D/O B1 OB ACB", "820106": "2000A 3P 50KA D/O B1 OB ACB",
+      "820107": "2500A 3P 50KA D/O B2 OB ACB", "820111": "630A 4P 50KA D/O B1 OB ACB", "820112": "800A 4P 50KA D/O B1 OB ACB",
+      "820114": "1250A 4P 50KA D/O B1 OB ACB", "820115": "1600A 4P 50KA D/O B1 OB ACB", "820116": "2000A 4P 50KA D/O B1 OB ACB",
+      "820117": "2500A 4P 50KA D/O B2 OB ACB", "820121": "630A 3P 65KA D/O B1 OB ACB", "820122": "800A 3P 65KA D/O B1 OB ACB",
+      "820123": "1000A 3P 65KA D/O B1 OB ACB", "820124": "1250A 3P 65KA D/O B1 OB ACB", "820125": "1600A 3P 65KA D/O B1 OB ACB",
+      "820126": "2000A 3P 65KA D/O B1 OB ACB", "820127": "2500A 3P 65KA D/O B2 OB ACB", "820134": "1250A 4P 65KA D/O B1 OB ACB",
+      "820135": "1600A 4P 65KA D/O B1 OB ACB", "820136": "2000A 4P 65KA D/O B1 OB ACB", "820137": "2500A 4P 65KA D/O B2 OB ACB",
+      "820161": "3200A 4P 65KA D/O B2 OB ACB", "820201": "1000A 3P 65KA FIXED I1 SD", "820202": "1250A 3P 65KA FIXED I1 SD",
+      "820203": "1600A 3P 65KA FIXED I1 SD", "820206": "1250A 4P 65KA FIXED I1 SD", "820207": "1600A 4P 65KA FIXED I1 SD",
+      "820211": "2000A 3P 65KA FIXED I1 SD", "820213": "2000A 4P 65KA FIXED I1 SD", "820301": "1000A 3P 65KA D/O I1 SD",
+      "820302": "1250A 3P 65KA D/O I1 SD", "820303": "1600A 3P 65KA D/O I1 SD", "820306": "1250A 4P 65KA D/O I1 SD",
+      "820307": "1600A 4P 65KA D/O I1 SD", "820311": "2000A 3P 65KA D/O I1 SD", "820313": "2000A 4P 65KA D/O I1 SD",
+      "820314": "2500A 4P 65KA D/O I2 SD", "820421": "U/V 230V B2 DELAYED 0.3 TO 5 S", "820423": "U/V 415V B2 DELAYED 0.3 TO 5 S",
+      "820428": "MOTOR OPER. 230VAC/220V DC B1", "820431": "MOTOR OPER. 230VAC/220V DC B2", "820475": "MECH I/LOCK LEVER FIXED B1,B2",
+      "820477": "MECH I/LOCK CABLE FIXED B1,B2", "830005": "50A 3P 16KA TM  1.0  F1 MCCB", "830007": "80A 3P 16KA TM  1.0  F1 MCCB",
+      "830022": "100A 4P 16KA TM  1.0  F1 MCCB", "830047": "32A 4P 25KA TM  1.0  F1 MCCB", "830049": "50A 4P 25KA TM  1.0  F1 MCCB",
+      "830051": "80A 4P 25KA TM  1.0  F1 MCCB", "830253": "32A 3P 25KA TM  2.0 ADJ F1", "830254": "40A 3P 25KA TM  2.0 ADJ F1",
+      "830255": "50A 3P 25KA TM  2.0 ADJ F1", "830310": "63A 3P 36KA TM  2.0 ADJ F3", "830312": "100A 3P 36KA TM  2.0 ADJ F3",
+      "830313": "125A 3P 36KA TM  2.0 ADJ F3", "830385": "315A 3P 25KA TM  2.0 ADJ F4", "830392": "500A 3P 36KA TM  2.0 ADJ F4",
+      "830393": "630A 3P 36KA TM  2.0 ADJ F4", "830410": "800A 3P 36KA TM  2.0 ADJ F5", "830411": "1000A 3P 36KA TM  2.0 ADJ F5",
+      "830412": "1250A 3P 36KA TM  2.0 ADJ F5", "830542": "800A 4P 36KA ELE  2.1 S2 F5", "830618": "SPREADER 3P F1",
+      "830622": "CAGES 3P F1 FROM 63A TO 100A", "830626": "DIRECT RH FRAME F2 F3", "830632": "SPREADER 3P F2 F3",
+      "830651": "DIRECT RH FRAME F4", "830659": "SPREADER 3P F4", "830660": "SPREADER 4P F4",
+      "830676": "PHASE INSULATOR 4P F5", "830706": "63A 3P 10KA TM  1.0  F1 MCCB", "850001": "9A 3P 24V AC  1NO",
+      "850007": "9A 3P 415V AC  1 NO", "850017": "12A 3P 415V AC  1 NO", "850027": "18A 3P 415V AC  1 NO",
+      "850041": "32A 3P 24V AC  1 NO", "850047": "32A 3P 415V AC  1 NO", "850157": "40A 3P 415V AC  1 NO + 1 NC",
+      "850167": "50A 3P 415V AC  1 NO + 1 NC", "850171": "65A 3P 24V AC  1 NO + 1 NC", "850177": "65A 3P 415V AC  1 NO + 1 NC",
+      "850186": "80A 3P 230V AC  1 NO + 1 NC", "850187": "80A 3P 415V AC  1 NO + 1 NC", "850197": "95A 3P 415V AC  1 NO + 1 NC",
+      "850336": "40A 4P 230VAC", "850346": "50A 4P 230VAC", "850356": "65A 4P 230VAC",
+      "850366": "80A 4P 230VAC", "850501": "9A 4P 24V AC", "850506": "9A 4P 230VAC",
+      "850521": "25A 4P 24V AC", "850531": "40A 4P 24V AC", "850536": "40A 4P 230VAC",
+      "850546": "50A 4P 230VAC", "850556": "65A 4P 230VAC", "850566": "80A 4P 230VAC",
+      "850576": "95A 4P 230VAC", "850892": "Control relay 24 V DC 3NO+1NC", "851001": "2NO Aux. Contact F Mountd.",
+      "851003": "2 NC Aux. Contact F Mountd.", "851006": "2NO+2NC Aux. Contact F Mountd.", "851009": "1NO+1NC Aux Cont. side Mountd.",
+      "851012": "Mech. Intlck  40 to 95A Cont.", "851063": "coil 240VAC for 40 to 95 A", "851155": "0.63-1.0A Frame 1 TOR",
+      "851168": "23.0-32.0A Frame 3 TOR", "851170": "37.0-50.0A Frame 3 TOR", "851273": "1NO+1NC Aux. Contact Front",
+      "ABB00002": "1SCA107747R1001-F/DIN-000 2A", "ABB00006": "1SCA107748R1001-F/DIN-000 6A", "ABB00010": "1SCA107749R1001-F/DIN-000 10A",
+      "ABB00016": "1SCA107750R1001-F/DIN-000 16A", "ABB00020": "1SCA107751R1001-F/DIN-000 20A", "ABB00025": "1SCA107751R1002-F/DIN -000 25A",
+      "ABB00032": "1SCA107752R1001-F/DIN-000 32A", "ABB00063": "1SCA107753R1001-F/DIN-000 63A", "ABDBDS00": "1SCA833001R2001-FB 00-160A SP",
+      "ABDBDS01": "1SCA833001R2002-FB 01-250A SP", "ABDBDS02": "1SCA833001R2003-FB 02-400A SP", "ABDBDS03": "1SCA833001R2004-FB 03-630A SP",
+      "ABDBDT00": "DIN SIZE 00 TP FUSE BASE 160A", "ABDCP050": "1SCA107806R1001-FUSE FSDCP 50A", "ABDCP063": "1SCA107807R1001-FUSE FSDCP 63A",
+      "ABDCP080": "1SCA107808R1001-FUSE FSDCP 80A", "ABDCP100": "1SCA107809R1001-FUSE FSDCP100A", "ABDCP125": "1SCA107809R1001-FUSE FSDCP125A",
+      "ABFGN002": "1SCA107786R1001- FUSE FGN 2A", "ABFGN004": "1SCA107787R1001- FUSE FGN 4A", "ABFGN006": "1SCA107788R1001- FUSE FGN 6A",
+      "ABFGN010": "1SCA107789R1001- FUSE FGN 10A", "ABFGN016": "1SCA107790R1001- FUSE FGN 16A", "ABFGN020": "1SCA107791R1001- FUSE FGN 20A",
+      "ABFGN025": "1SCA107792R1001- FUSE FGN 25A", "ABFGN032": "1SCA107793R1001- FUSE FGN 32A", "ABFSA006": "1SCA107795R1001- FUSE FSA 6A",
+      "ABFSA010": "1SCA107796R1001- FUSE FSA 10A", "ABFSA016": "1SCA107798R1001- FUSE FSA 16A", "ABFSA020": "1SCA107827R1001- FUSE FSA 20A",
+      "ABFSA025": "1SCA107800R1001- FUSE FSA 25A", "ABFSA032": "1SCA107801R1001- FUSE FSA 32A", "ABFSS035": "1SCA107802R1001- FUSE FSS 35A",
+      "ABFSS040": "1SCA107803R1001- FUSE FSS 40A", "ABFSS050": "1SCA107804R1001- FUSE FSS 50A", "ABFSS063": "1SCA107805R1001- FUSE FSS 63A",
+      "AB000006": "1SCA107754R1001-F/DIN-00 6A", "AB000010": "1SCA107755R1001-F/DIN-00 10A", "AB000016": "1SCA107756R1001-F/DIN-00 16A",
+      "AB000020": "1SCA107757R1001-F/DIN-00 20A", "AB000025": "1SCA107758R1001-F/DIN-00 25A", "AB000032": "1SCA107759R1001-F/DIN-00 32A",
+      "AB000050": "1SCA107760R1001-F/DIN-00 50A", "AB000063": "1SCA107761R1001-F/DIN-00 63A", "AB000080": "1SCA107762R1001-F/DIN-00 80A",
+      "AB000100": "1SCA107763R1001-F/DIN-00 100A", "AB000125": "1SCA107764R1001-F/DIN-00 125A", "AB000160": "1SCA107765R1001-F/DIN-00 160A",
+      "AB001032": "1SCA107766R1001-F/DIN-01 32A", "AB001050": "1SCA107767R1001-F/DIN-01 50A", "AB001063": "1SCA107768R1001-F/DIN-01 63A",
+      "AB001080": "1SCA107769R1001-F/DIN-01 80A", "AB001100": "1SCA107770R1001-F/DIN-01 100A", "AB001125": "1SCA107771R1001-F/DIN-01 125A",
+      "AB001160": "1SCA107772R1001-F/DIN-01 160A", "AB001200": "1SCA107773R1001-F/DIN-01 200A", "AB001250": "1SCA107774R1001-F/DIN-01 250A",
+      "AB002100": "1SCA107775R1001-F/DIN-02 100A", "AB002125": "1SCA107776R1001-F/DIN-02 125A", "AB002250": "1SCA107778R1001-F/DIN-02 250A",
+      "AB002315": "1SCA107779R1001-F/DIN-02 315A", "AB002400": "1SCA107780R1001-F/DIN-02 400A", "AB003315": "1SCA107781R1001-F/DIN-03 315A",
+      "AB003500": "1SCA107783R1001-F/DIN-03 500A", "AB003630": "1SCA107784R1001-F/DIN-03 630A", "AB003800": "1SCA107785R1001-F/DIN-03 800A",
+      "ADPLUG01": "DUMMY PLUG", "AFPULE00": "EMERSON F.PULLER-284105006041", "AFPULL00": "F.Puller DIN FUSE-3123206500",
+      "AFPULL40": "FUSE PULLER FOR 40A HRC F/DIN", "AFSTR250": "FUSE STRIP 250 A", "AFSTR400": "FUSE STRIP 400 A",
+      "AFSTR630": "FUSE STRIP 630 A", "BFBC0020": "BFF OBCB-020 HRC F/LINK BB -A", "BFBC0032": "BFF OBCB-032 HRC F/LINK BB -A",
+      "BFBC0063": "BFF OBCB-063 HRC F/LINK BB -A", "BFBC0100": "BFF OBCB-100 HRC F/LINK BB -A", "BFFCS020": "BFF OFCS-020 STUD TYPE  -A",
+      "BFFC0020": "BFF OFCB-020 HRC F/LINK FC -A", "BFFC0032": "BFF OFCB-032 HRC F/LINK FC -A", "BFFC0063": "BFF OFCB-063 HRC F/LINK FC -A",
+      "BFFC0100": "BFF OFCB-100 HRC F/LINK FC -A", "CPPI1000": "BBC(CU)  630A - 82005051-B", "CPPI1016": "BBC(CU)  63A -82005051-B R1",
+      "CPPI1017": "BBC(CU)  100A - 82005051-B R1", "CPPI1018": "BBC(CU)  200A - 82005051-B R1", "CPPI1019": "BBC(CU)  250A - 82005051-B R1",
+      "CPPI1020": "BBC(CU)  320A - 82005051-B R1", "CPPI1021": "BBC(CU)  400A - 82005051-B R1", "CPPI1022": "BBC(CU)  630A - 82005051-B R1",
+      "CPPI1023": "Spl. 32A BBC(Al.-82005527,00)", "CPPI1025": "Spl.100A BBC(Al.-82005527,00)", "CPPI1026": "Spl.200A BBC(Al.-82005527,00)",
+      "CPPI997": "BBC(CU)  250A - 82005051-B R0", "CPPI998": "BBC(CU)  320A - 82005051-B R0", "CPPI999": "BBC(CU)  400A - 82005051-B R0",
+      "CSPCPL14": "AMBIDEX COUPLER F 01 TO 04", "CSPHDA14": "AMBIDEX HANDLE ASMBLY F1 TO 4", "CSPHND14": "AMBIDEX HANDLE F 01 TO 04",
+      "CSPSFT14": "AMBIDEX EXTENDED SHAFT F1 TO 4", "DDTPN063": "TPN 063 AMP D/B W/O HRC 415V-B", "DDTPN100": "TPN 100 AMP D/B W/O HRC 415V-B",
+      "DDTPN200": "TPN 200 AMP D/B W/O HRC 415V-B", "DDTPN300": "TPN 300 AMP D/B W/O HRC 415V-B", "DDTPN400": "TPN 400 AMP D/B W/O HRC 415V-B",
+      "HDDP0032": "REWIRABLE HRC TYPE 32A 415V DP", "HDDP0063": "REWIRABLE HRC TYPE 63A 415V DP", "HDTPN016": "REWIRABLE HRC TYP 16A 415V TPN",
+      "HDTPN032": "REWIRABLE HRC TYP 32A 415V TPN", "HDTPN063": "REWIRABLE HRC TYP 63A 415V TPN", "HDTPN100": "REWIRABLE HRC TY 100A 415V TPN",
+      "IALD1200": "LINK DISCONNECTOR 200A", "ICAE0125": "125A FP OPEN ONLOAD CHANGEOVER", "ICAE0160": "160A FP OPEN ONLOAD CHANGEOVER",
+      "ICAE0200": "200A FP OPEN ONLOAD CHANGEOVER", "ICAE0250": "250A FP OPEN ONLOAD CHANGEOVER", "ICAE0320": "320A FP OPEN ONLOAD CHANGEOVER",
+      "ICAE0400": "400A FP OPEN ONLOAD CHANGEOVER", "ICAE0630": "630A FP OPEN ONLOAD CHANGEOVER", "ICAS0125": "125A FP ENCL ONLOAD CHANGEOVER",
+      "ICAS0160": "160A FP ENCL ONLOAD CHANGEOVER", "ICAS0200": "200A FP ENCL ONLOAD CHANGEOVER", "ICAS0250": "250A FP ENCL ONLOAD CHANGEOVER",
+      "ICAS0320": "320A FP ENCL ONLOAD CHANGEOVER", "ICAS0400": "400A FP ENCL ONLOAD CHANGEOVER", "ICAS0630": "630A FP ENCL ONLOAD CHANGEOVER",
+      "ICA00AUX": "Aux.Switch 200A-630A(1NO+1NC)", "IEDCP050": "FUSE BOLTED FSDCP 50A", "IEDCP063": "FUSE BOLTED FSDCP 63A",
+      "IEDCP080": "FUSE BOLTED FSDCP 80A", "IEDCP100": "FUSE BOLTED FSDCP 100A", "IEDCP125": "FUSE BOLTED FSDCP 125A",
+      "IEDCP160": "FUSE BOLTED FSDCP 160A", "IEFGN002": "FUSE BOLTED FGN 02A", "IEFGN004": "FUSE BOLTED FGN 04A",
+      "IEFGN006": "FUSE BOLTED FGN 06A", "IEFGN010": "FUSE BOLTED FGN 10A", "IEFGN016": "FUSE BOLTED FGN 16A",
+      "IEFGN020": "FUSE BOLTED FGN 20A", "IEFGN025": "FUSE BOLTED FGN 25A", "IEFGN032": "FUSE BOLTED FGN 32A",
+      "IEFMF355": "FUSE BOLTED FMF 355A", "IEFMF400": "FUSE BOLTED FMF 400A", "IEFMS400": "FUSE BOLTED FMF 400A",
+      "IEFR1040": "FR-1(14X51)40A", "IEFSA002": "FUSE BOLTED FSA 02A", "IEFSA004": "FUSE BOLTED FSA 04A",
+      "IEFSA006": "FUSE BOLTED FSA 06A", "IEFSA010": "FUSE BOLTED FSA 10A", "IEFSA016": "FUSE BOLTED FSA 16A",
+      "IEFSA020": "FUSE BOLTED FSA 20A", "IEFSA025": "FUSE BOLTED FSA 25A", "IEFSA032": "FUSE BOLTED FSA 32A",
+      "IEFSF125": "FUSE BOLTED FSF 125A", "IEFSF160": "FUSE BOLTED FSF 160A", "IEFSF200": "FUSE BOLTED FSF 200A",
+      "IEFSF250": "FUSE BOLTED FSF 250A", "IEFSK250": "FUSE BOLTED FSK 250A", "IEFSK300": "FUSE BOLTED FSK 300A",
+      "IEFSK315": "FUSE BOLTED FSK 315A", "IEFSS035": "FUSE BOLTED FSS 35A", "IEFSS040": "FUSE BOLTED FSS 40A",
+      "IEFSS050": "FUSE BOLTED FSS 50A", "IEFSS063": "FUSE BOLTED FSS 63A", "IEFSS200": "FUSE BOLTED FSF 200A",
+      "IEFTM400": "FUSE BOLTED FTM  400A", "IEFTM500": "FUSE BOLTED FTM  500A", "IEFTM630": "FUSE BOLTED FTM  630A",
+      "IEFTS400": "FUSE BOLTED FTS  400A", "IEFTS500": "FUSE BOLTED FTS  500A", "IEFTS630": "FUSE BOLTED FTS  630A",
+      "IESDC050": "FUSE BOLTED FSDC 50A", "IESDC063": "FUSE BOLTED FSDC 63A", "IESDC080": "FUSE BOLTED FSDC 80A",
+      "IESDC100": "FUSE BOLTED FSDC 100A", "IESDC125": "FUSE BOLTED FSDC 125A", "IESFP125": "HRC FUSE BOLTED FSFP 125A XP",
+      "IESFP160": "FUSE BOLTED FSFP 160A", "IESFP200": "FUSE BOLTED FSFP 200A", "IFPULL00": "FUSE PULLAR FOR DIN TYPE FUSES",
+      "IFRH0002": "FUSE CYLINDRICAL IFRH 02A", "IFRH0004": "FUSE CYLINDRICAL IFRH 04A", "IFRH0006": "FUSE CYLINDRICAL IFRH 06A",
+      "IFRH0008": "HRC FUSE CYLINDRICAL IFRH 08A", "IFRH0010": "FUSE CYLINDRICAL IFRH 10A", "IFRH0016": "FUSE CYLINDRICAL IFRH 16A",
+      "IFRH0020": "FUSE CYLINDRICAL IFRH 20A", "IFRH0025": "FUSE CYLINDRICAL IFRH 25A", "IFRH0032": "FUSE CYLINDRICAL IFRH  32A",
+      "IFRH0040": "FUSE CYLINDRICAL IFRH  40A", "IFRH0050": "FUSE CYLINDRICAL IFRH 50A", "IFRH0063": "FUSE CYLINDRICAL IFRH  63A",
+      "IFR00032": "FR TYPE NEW FUSE HOLDER 32A", "INO1A032": "32 A TPN BS SDF W/O FUSE OPEN", "INO1A063": "63 A TPN BS SDF W/O FUSE OPEN",
+      "INO1A100": "100A TPN BS SDF W/O FUSE OPEN", "INO1A125": "125A TPN BS SDF W/O FUSE OPEN", "INO1A160": "160 A TPN BS SDF W/O FUSE OPEN",
+      "INO1A200": "200 A TPN BS SDF W/O FUSE OPEN", "INO1A250": "250 A TPN BS SDF W/O FUSE OPEN", "INO1A315": "315 A TPN BS SDF W/O FUSE OPEN",
+      "INO1A400": "400 A TPN BS SDF W/O FUSE OPEN", "INO1B032": "32 A TPSN BS SDF W/O FUSE OPEN", "INO1B063": "63 A TPSN BS SDF W/O FUSE OPEN",
+      "INO1B100": "100A TPSN BS SDF W/O FUSE OPEN", "INO1B125": "125A TPSN BS SDF W/O FUSE OPEN", "INO1B160": "160A TPSN BS SDF W/O FUSE OPEN",
+      "INO1B200": "200A TPSN BS SDF W/O FUSE OPEN", "INO1B250": "250A TPSN BS SDF W/O FUSE OPEN", "INO1B315": "315A TPSN BS SDF W/O FUSE OPEN",
+      "INO1B400": "400A TPSN BS SDF W/O FUSE OPEN", "INO1S200": "200 A TPN BS SDF W/O FUSE OPEN", "INO1S400": "SPL 400A TPN SDF BS TYPE SASHW",
+      "INS1A032": "32 A TPN BS SDF W/O FUSE ENCL", "INS1A063": "63A TPN BS SDF  W/O FUSE ENCL", "INS1A100": "100A TPN BS SDF W/O FUSE ENCL",
+      "INS1A125": "125A TPN BS SDF W/O FUSE ENCL", "INS1A160": "160 A TPN BS SDF W/O FUSE ENCL", "INS1A200": "200A TPN BS SDF W/O FUSE ENCL",
+      "INS1A250": "250 A TPN BS SDF W/O FUSE ENCL", "INS1A315": "315A TPN BS SDF W/O FUSE ENCL", "INS1A400": "400A TPN BS SDF W/O FUSE ENCL",
+      "IN1AA032": "32A SDF TPN DIN OPEN- 1NO+1NC", "IN1AA063": "63A SDF TPN DIN OPEN - 1NO+1NC", "IN1AA315": "315A SDF TPN DIN OPEN -1NO+1NC",
+      "IN1AA630": "630A SDF TPN DIN OPEN -1NO+1NC", "IN1DT063": "SD 63 A TP DIRECT HNDL OPEN", "IN1DT100": "SD F1 100A TP OPEN DIRECT HNDL",
+      "IN1DT125": "SD F1 125A TP OPEN DIRECT HNDL", "IN1DT160": "SD F1 160A TP OPEN DIRECT HNDL", "IN1ED032": "SD WITH ENCLOSURE FP F1-32A",
+      "IN1ED063": "SD WITH ENCLOSURE FP F1-63A", "IN1ED100": "SD WITH ENCLOSURE FP F1-100A", "IN1ED125": "SD WITH ENCLOSURE FP F1-125A",
+      "IN1EH125": "HANDLE FOR 125A SDF", "IN1EH250": "HANDLE FOR 250A SDF", "IN1EH315": "HANDLE FOR 315A SDF",
+      "IN1EH630": "HANDLE FOR 630A SDF", "IN1OATPW": "800A TPN SDF DIN FUSE W/O HNDL", "IN1OA032": "32 A TPN DIN SDF W/O FUSE OPEN",
+      "IN1OA063": "63 A TPN DIN SDF W/O FUSE OPEN", "IN1OA100": "100A TPN DIN SDF W/O FUSE OPEN", "IN1OA125": "125A TPN DIN SDF W/O FUSE OPEN",
+      "IN1OA160": "160A TPN DIN SDF W/O FUSE OPEN", "IN1OA200": "200A TPN DIN SDF W/O FUSE OPEN", "IN1OA250": "250A TPN DIN SDF W/O FUSE OPEN",
+      "IN1OA315": "315A TPN DIN SDF W/O FUSE OPEN", "IN1OA400": "400A TPN DIN SDF W/O FUSE OPEN", "IN1OA630": "630A TPN DIN SDF W/O FUSE OPEN",
+      "IN1OA800": "800A TPN DIN SDF W/O FUSE OPEN", "IN1OB032": "32A TPSN DIN SDF W/O FUSE OPEN", "IN1OB063": "63A TPSN DIN SDF W/O FUSE OPEN",
+      "IN1OB100": "100A TPSN DIN SDF W/O FUSEOPEN", "IN1OB125": "125A TPSN DIN SDF W/O FUSE OPE", "IN1OB160": "160A TPSN DIN SDF W/O FUSEOPEN",
+      "IN1OB200": "200A TPSN DIN SDF W/O FUSEOPEN", "IN1OB250": "250A TPSN DIN SDF W/O FUSE OPE", "IN1OB315": "315A TPSN DIN SDF W/O FUSEOPEN",
+      "IN1OB400": "400A TPSN DIN SDF W/O FUSE OPE", "IN1OB630": "630A TPSN DIN SDF W/O FUSE OPE", "IN1OB800": "800A TPSN DIN SDF W/O FUSE OPE",
+      "IN1SA032": "32 A TPN DIN SDF W/O FUSE ENCL", "IN1SA063": "63A TPN DIN SDF  W/O FUSE ENCL", "IN1SA100": "100A TPN DIN SDF W/O FUSE ENCL",
+      "IN1SA125": "125A TPN DIN SDF W/O FUSE ENCL", "IN1SA160": "160A TPN DIN SDF W/O FUSE ENCL", "IN1SA200": "200A TPN DIN SDF W/O FUSE ENCL",
+      "IN1SA250": "250A TPN DIN SDF W/O FUSE ENCL", "IN1SA315": "315A TPN DIN SDF W/O FUSE ENCL", "IN1SA400": "400A TPN DIN SDF W/O FUSE ENCL",
+      "IN1SA630": "630A TPN DIN SDF W/O FUSE ENCL", "IN1SB400": "400A DIN TPSN SDF with Encl.", "IN1SB800": "800A TPSN SDF DIN W/O FUSEENCL",
+      "IN1SD032": "SD OPEN EXECUTION FP F1-32A", "IN1SD063": "SD OPEN EXECUTION FP F1-63A", "IN1SD100": "SD OPEN EXECUTION FP F1-100A",
+      "IN1SD125": "SD OPEN EXECUTION FP F1-125A", "IN1SD160": "SD OPEN EXECUTION FP F2-160A", "IN1SD200": "SD OPEN EXECUTION FP F2-200A",
+      "IN1SD250": "SD OPEN EXECUTION FP F2-250A", "IN1SD315": "SD OPEN EXECUTION FP F3-315A", "IN1SD400": "SD OPEN EXECUTION FP F3-400A",
+      "IN1SD630": "SD OPEN EXECUTION FP F4-630A", "IN1SD800": "SD OPEN EXECUTION FP F5-800A", "IN10S200": "200A SDF TPN DIN SPECIAL",
+      "IN2DT200": "SD F2 200A TP OPEN DIRECT HNDL", "IN2DT250": "SD F2 250A TP OPEN DIRECT HNDL", "IN2ED160": "SD WITH ENCLOSURE FP F2-160A",
+      "IN2ED200": "SD WITH ENCLOSURE FP F2-200A", "IN2ED250": "SD WITH ENCLOSURE FP F2-250A", "IN3DT315": "315A TP SD OPEN DIRECT HNDL F3",
+      "IN3ED315": "SD WITH ENCLOSURE FP F3-315A", "IN3ED400": "SD WITH ENCLOSURE FP F3-400A", "IN4ED630": "SD WITH ENCLOSURE FP F4-630A",
+      "IN4ED800": "SD WITH ENCLOSURE FP F5-800A", "ITAEH00C": "CHANGEOVER HANDLE 1600A", "ITAEH00F": "CHANGEOVER HANDLE 3150A",
+      "ITAEH100": "CHANGEOVER HANDLE 100A", "ITAEH125": "CHANGEOVER HANDLE 125A", "ITAEH200": "CHANGEOVER HANDLE 200A",
+      "ITAEH800": "CHANGEOVER HANDLE 800A", "ITAE0063": "63A FP OPEN ONLOAD CHANGEOVER", "ITAE0100": "ONLOAD CHANGEOVER FP OPEN 100A",
+      "ITAE0800": "ONLOAD CHANGEOVER FP OPEN 800A", "ITAE1000": "ONLOAD CHANGEOVER FP OPE 1000A", "ITAE1250": "ONLOAD CHANGEOVER FP OPE 1250A",
+      "ITAE1600": "ONLOAD CHANGEOVER FP OPE 1600A", "ITAE2000": "ONLOAD CHANGEOVER FP OPE 2000A", "ITAE2500": "ONLOAD CHANGEOVER FP OPE 2500A",
+      "ITAS0063": "63A FP ENCL ONLOAD CHANGEOVER", "ITAS0100": "ONLOAD CHANGEOVER FP ENCL 100A", "ITAS0800": "ONLOAD CHANGEOVER FP ENCL 800A",
+      "ITAS1000": "ONLOAD CHANGEOVER FP ENC 1000A", "ITAS1250": "ONLOAD CHANGEOVER FP ENC 1250A", "ITAS1600": "ONLOAD CHANGEOVER FP ENC 1600A",
+      "ITBE0125": "ONLOAD SF CHANGEOVER OPEN 125A", "ITBE0200": "ONLOAD SF CHANGEOVER OPEN 200A", "ITBE0250": "ONLOAD SF CHANGEOVER OPEN 250A",
+      "ITBE0320": "ONLOAD SF CHANGEOVER OPEN 320A", "ITBE0400": "ONLOAD SF CHANGEOVER OPEN 400A", "ITBE0630": "ONLOAD SF CHANGEOVER OPEN 630A",
+      "ITBE0800": "ONLOAD SF CHANGEOVER OPEN 800A", "ITBS0125": "ONLOAD SF CHANGEOVER ENCL 125A", "ITBS0200": "ONLOAD SF CHANGEOVER ENCL 200A",
+      "ITBS0250": "ONLOAD SF CHANGEOVER ENCL 250A", "ITBS0320": "ONLOAD SF CHANGEOVER ENCL 320A", "ITBS0400": "ONLOAD SF CHANGEOVER ENCL 400A",
+      "ITBS0630": "ONLOAD SF CHANGEOVER ENCL 630A", "ITCE0125": "ON LOAD BYEPASS OPEN 125A", "ITCE0200": "ON LOAD BYEPASS OPEN 200A",
+      "ITCE0250": "ON LOAD BYEPASS OPEN 250A", "ITCE0320": "ON LOAD BYEPASS OPEN 320A", "ITCE0400": "ON LOAD BYEPASS OPEN 400A",
+      "ITCE0630": "ON LOAD BYEPASS OPEN 630A", "ITCS0125": "ON LOAD BYEPASS ENCL 125A", "ITCS0200": "ON LOAD BYEPASS ENCL 200A",
+      "ITCS0250": "ON LOAD BYEPASS ENCL 250A", "ITCS0320": "ON LOAD BYEPASS ENCL 320A", "ITCS0400": "ON LOAD BYEPASS ENCL 400A",
+      "ITCS0630": "ON LOAD BYEPASS ENCL 630A", "ITV250DI": "VERTICAL FUSE SWITCH 250A DIN", "ITV400DI": "VERTICAL FUSE SWITCH 400A DIN",
+      "IWFBE160": "Emer. FB-00 160A,284001604210", "IWFBE250": "Emer. FB-01 250A,284002504220", "IWFBE400": "Emer. FB-02 400A,284004004220",
+      "IWFBE630": "Emer. FB-03 630A,284006306002", "IWFB0160": "DMC FB SIZE 00 06-160 AMP", "IWFB1250": "DMC FB SIZE 01 32-250 AMP",
+      "IWFB2400": "DMC FB SIZE-02 100-400 AMP", "IWFB3630": "DMC FB SIZE 03 315-630 AMP", "IWS00006": "FUSE DIN SIZE ? 000  06A",
+      "IWS00010": "FUSE  DIN SIZE-000 10A", "IWS00016": "FUSE  DIN SIZE-000 16A", "IWS00020": "FUSE  DIN SIZE-000 20A",
+      "IWS00025": "FUSE  DIN SIZE-000 25A", "IWS00032": "FUSE  DIN SIZE-000 32A", "IWS00050": "FUSE DIN SIZE ? 000  50A",
+      "IWS00063": "FUSE  DIN SIZE-000 63A", "IW00E100": "EMER FUSE 00-100A 500VAC,80KA", "IW00E160": "Emer. 160A Size00,283801604210",
+      "IW00E200": "Emer. 200A SIZE01,283802004220", "IW00E250": "Emer. 250A SIZE 1,283802504221", "IW00E315": "Emer. 315A SIZE02,284003154220",
+      "IW00E400": "EMER FUSE 02-400A,283804004220", "IW00E630": "Emer. 630A SIZE03,283806304002", "IW00Z063": "63A DIN TYPE SIZE 000 HRC FUSE",
+      "IW000002": "HRC FUSE DIN SIZE - 00  02A", "IW000006": "FUSE DIN SIZE - 00  06A", "IW000010": "FUSE DIN SIZE - 00  10A",
+      "IW000016": "FUSE DIN SIZE - 00  16A", "IW000020": "FUSE DIN SIZE - 00  20A", "IW000025": "FUSE DIN SIZE - 00  25A",
+      "IW000032": "FUSE DIN SIZE - 00  32A", "IW000040": "FUSE DIN SIZE - 00  40A", "IW000050": "FUSE DIN SIZE - 00  50A",
+      "IW000063": "FUSE DIN SIZE - 00  63A", "IW001032": "FUSE DIN SIZE - 01  32A", "IW001050": "FUSE DIN SIZE- 01  50A",
+      "IW001063": "FUSE DIN SIZE - 01  63A", "IW001080": "FUSE DIN SIZE - 01  80A", "IW001100": "FUSE DIN SIZE - 01 100A",
+      "IW001125": "FUSE DIN SIZE - 01 125A", "IW001160": "FUSE DIN SIZE - 01 160A", "IW002125": "SIZE 02 SW-125 AMP",
+      "IW002160": "FUSE DIN SIZE-02 160A", "IW002200": "FUSE DIN SIZE - 02 200A", "IW002250": "FUSE DIN SIZE - 02 250A",
+      "IW003315": "FUSE DIN SIZE - 03  315A", "IW003425": "FUSE DIN SIZE - 03 425A", "IW003500": "FUSE DIN SIZE - 03 500A",
+      "IW01E160": "EMER FUSE 01-160A,283801604221", "IW201032": "FUSE DIN 01  32A BC- 120KA", "IW201036": "FUSE DIN 01 35A BC- 120KA",
+      "IW201050": "FUSE DIN 01 50A BC- 120KA", "IW201063": "FUSE DIN 01 63A BC- 120KA", "IW201100": "FUSE DIN 01 100A BC- 120KA",
+      "IW201125": "FUSE DIN 01 125A BC- 120KA", "IW201160": "FUSE DIN 01 160A BC- 120KA", "IW201200": "FUSE DIN 01 200A BC- 120KA",
+      "MP800172": "M F BOX 1/2M 1.2MMT 60MMD", "MP800173": "M F BOX 3 M 1.2MM T 60MM D", "MP800174": "M F BOX 4 M 1.2MM T 60MM D",
+      "MP800176": "M F BOX 6 M 1.2MM T 60MM D", "MP800178": "M F BOX 8 M(H) 1.2MM T 60MM D", "MT800172": "M F BOX 1/2 MODULE-1.2MM",
+      "MT800173": "METAL FLUSH BOX 3 MODULE-1.2MM", "MT800174": "METAL FLUSH BOX 4 MODULE-1.2MM", "MT800176": "METAL FLUSH BOX 6 MODULE-1.2MM",
+      "MT800178": "METAL FLUSH BOX 8 M(H)-1.2MM", "OFDP0032": "NEW OFF LOAD CHANGEOVER 32A DP", "OFFP0016": "NEW OFF LOAD CHANGEOVER 16A FP",
+      "OFFP0032": "NEW OFF LOAD CHANGEOVER 32A FP", "OFFP0063": "NEW OFF LOAD CHANGEOVER 63A FP", "OFFP0100": "OFF LOAD CHANGEOVER 100A FP",
+      "OFFP0125": "OFF LOAD CHANGEOVER 125A FP", "OFFP0200": "OFF LOAD CHANGEOVER 200A FP", "OFFP0250": "OFF LOAD CHANGEOVER 250A FP",
+      "OFFP0315": "OFF LOAD CHANGEOVER 315A FP", "OFFP0400": "OFF LOAD CHANGEOVER 400A FP", "RCDP0016": "REWIRABLE 16A 240V DP",
+      "RCDP0032": "REWIRABLE 32A 240V DP", "RCSPN016": "REWIRABLE 16A 240V SPN", "RCSPN032": "REWIRABLE 32A 240V SPN",
+      "RDDP0032": "REWIRABLE 32A 415V DP", "RDDP0063": "REWIRABLE 63A 415V DP", "RDTPN016": "REWIRABLE 16A 415V TPN",
+      "RDTPN032": "REWIRABLE 32A 415V TPN", "RDTPN063": "REWIRABLE 63A 415V TPN", "RDTPN100": "REWIRABLE 100A 415V TPN",
+      "RDTPN200": "REWIRABLE 200A 415V TPN", "SL800172": "METAL FLUSH BOX 1/2 M-  1.6MM", "SL800173": "METAL FLUSH BOX 3 M- 1.6MM",
+      "SL800174": "METAL FLUSH BOX 4 M- 1.6MM", "SL800175": "METAL FLUSH BOX 12 M- 1.6MM", "SL800176": "METAL FLUSH BOX 6 M- 1.6MM",
+      "SL800177": "METAL FLUSH BOX 8 M(V)- 1.6MM", "SL800178": "METAL FLUSH BOX 8 M(H)- 1.6MM", "SL800179": "METAL FLUSH BOX 16 M- 1.6MM",
+      "SL800180": "METAL FLUSH BOX 18 M-  1.6MM", "SSPHDA00": "SDF/SD HANDLE ASMBLY F-1", "SSPHDA05": "SDF/SD HANDLE ASMBLY F-5",
+      "SSPHDA24": "SDF/SD HANDLE ASMBLY F 2 TO 4", "TA912472": "TS ANALOG FRONT 16A 230V RR", "TA912473": "TS ANALOG FRONT 16A 230V WB",
+      "TA916422": "TIME SWITCH ANALOG 1MOD 1CO", "TA925450": "TS ANALOG DIN 16A 230V WB", "TA926129": "TS ANALOG WEEKLY 16A 230V RR",
+      "TA926453": "TS ANALOG DIN 16A 230V RR", "TDA43110": "TIME SWITCH DIGITAL WEEKLY 1CO", "TDA43111": "TIME SWITCH DIGITAL WEEKLY 2CO",
+      "TDA45163": "TS DIGITAL ASTRO 16A 230V 1CO", "TL016AB0": "TLDB-16A 3P/230V-ANALOG T/S", "TL016AS0": "TLDB-16A 3P/230V-ASTRO T/S",
+      "TL016DB0": "TLDB-16A 3P/230V-DIGITAL T/S", "TL032AB0": "TLDB 32A FW 3P ANALOG TS 230V", "TL032AS0": "TLDB 32A FW 3P ASTRO TS 230V",
+      "TL032DB0": "TLDB 32A FW 3P DIGITAL TS 230V", "TL040AB0": "TLDB-40A 3P/230V-ANALOG T/S", "TL040AS0": "TLDB-40A 3P/230V-ASTRO T/S",
+      "TL040DB0": "TLDB-40A 3P/230V-DIGITAL T/S", "TL050AB0": "TLDB-50A 3P/230V-ANALOG T/S", "TL050AS0": "TLDB-50A 3P/230V-ASTRO T/S",
+      "TL050DB0": "TLDB-50A 3P/230V-DIGITAL T/S", "TL065AB0": "TLDB-65A 3P/230V-ANALOG T/S", "TL065AS0": "TLDB-65A 3P/230V-ASTRO T/S",
+      "TL065DB0": "TLDB-65A 3P/230V-DIGITAL T/S", "TL080AB0": "TLDB-80A 3POLE/230V-ANALOG TS", "TL080AS0": "TLDB-80A 3POLE/230V-ASTRO TS",
+      "TL080DB0": "TLDB-80A 3POLE/230V-DIGITAL TS", "TL095AB0": "TLDB-95A 3POLE/230V-ANALOG TS", "TL095AS0": "TLDB-95A 3POLE/230V-ASTRO TS",
+      "TL095DB0": "TLDB-95A 3POLE/230V-DIGITAL TS", "TL110AB0": "TLDB-110A 3P/230V-ANALOG T/S", "TL110AS0": "TLDB-110A 3P/230V-ASTRO T/S",
+      "TL110DB0": "TLDB-110A 3P/230V-DIGITAL T/S", "TSA58107": "LIGHT SENS SWITCH 16A 230V 1CO", "VFSWT250": "VFS GANG OPERATED COVER 250A",
+      "VFSWT400": "VFS GANG OPERATED COVER 400A", "VFSWT630": "VFS GANG OPERATED COVER 630A", "CDPSSP04": "SPL 20A P&S DULI.(82004856,00)",
+      "CIDT8325": "SPECIAL TPN PPI 8W DD DB AMAN", "CLPI1173": "STREET LIGHTING DB -17700219", "CLPI1190": "LIGHTING DB 18W DRWG 17780319A",
+      "CLPI1191": "SPN DB18W DRWG17780319B", "CLPI1192": "PDB 21W DRWG.17780319C", "CLPI1195": "BOX,ELEC.DI 500&200MM-17460818",
+      "CLPI1197": "24 MDB 1-? DRWG. 17670119-A", "CLPI1199": "12 MDB 1-?  DRWG. 17670119-C", "CLPI1201": "LIGHTING PANEL DRWG 17190418-A",
+      "CLPI1202": "LIGHTING PANEL DWG. 17060218-B", "CLPI1203": "LIGHTING PANEL DRWG.17060218-C", "CLPI1204": "LDB DRWG. 17880919-A",
+      "CLPI1205": "LDB DRWG. 17880919-B", "CLPI1206": "LDB DRWG. 17880519-C", "CLPI1207": "LDB DRWG. 17880519-D",
+      "CLPI1208": "LDB DRWG. 17880519-E", "CLPI1209": "LDB DRWG. 17880519-F", "CLPI1210": "LDB DRWG. 17880519-G",
+      "CLPI1211": "LDB DRWG. 17880519-H", "CLPI1212": "LDB DRWG. 17880519-I", "CLPI1213": "3BYN33418021-DB01DRG17820419-A",
+      "CLPI1214": "3BYN33418021-DB02DRG17820419-B", "CLPI1215": "3BYN33418021-DB03DRG17820419-C", "CLPI1216": "3BYN33418021-DB04DRG17820419-D",
+      "CLPI1217": "3BYN33418021-DB05DRG17820419-E", "CLPI987": "E309.02.01 DRWG. 17060218-A", "CLPO1220": "PPI 6W DB IP55 DRWG.17900619-A",
+      "CLP1193": "PREWIRED DB 18W DRWG.17780319D", "CLP1198": "12 MDB 1-? DRWG.  17670119-B", "CME01417": "METAL ENCL 1W CIDCO-82005238-0",
+      "CME02418": "METAL ENCL 2W CIDCO-82005239-0", "CME03419": "METAL ENCL 3W CIDCO-82005240-0", "CME04420": "METAL ENCL 4W CIDCO-82005241-0",
+      "CPDT6286": "PRE.TPN6W DIPANSHU-92008126-0", "CPDT8287": "PRE.TPN 8W DIPANSHU-92008126-0", "CPDV4296": "PRE.VTPN 4W BITEAST-92008127-0",
+      "CPPI1008": "Spl.630A BBC(Al.-82005527,00)", "CPPI1015": "BBC CU 32A - 82005051-B R1", "CPPI1024": "Spl.63A BBC(Al.-82005527,00)",
+      "CPPI1027": "Spl.250A BBC(Al.-82005527,00)", "CPPI1028": "Spl.320A BBC(Al.-82005527,00)", "CPPI1029": "Spl.400A BBC(Al.-82005527,00)",
+      "CPPI1182": "8W DD LOADBANK DRG-82005034", "CPPI1185": "FEEDER PILLER DRWG.NO.17720219", "CPPI1186": "MDBS DRG NO.17730219",
+      "CPPI1189": "FEEDER PILLAR DRG. SDI17810319", "CPPOI203": "PANEL FOR OM&S DRWG.17910619.A", "CPPO1139": "25KVA LT DB OUTDOOR-16491016-A",
+      "CPTD2440": "PREWIRED TPN 12W (92008287,00)", "CSA08422": "SPL SPN(2+6)W CIDCO-91005012-0", "CSD06308": "SPN DB 6W(IP42)-91004891 REV07",
+      "CSD10425": "SPN (2+2+6)W DB E&E-91005018-2", "CSD12432": "SPN 12W ITSOFT (82005245,04)", "CSD14427": "SPN(2+2+10)-E&E-91005018-2",
+      "CTA04423": "SPL TPN(4+12) CIDCO-92008254-0", "CTD04137": "SPL TPN 4W-SIMPLEX-92008119-02", "CTD06281": "SPL TPN 6W PRATEEK-92008115-0",
+      "CTD08282": "SPL TPN 8W PRATEEK -92008115-0", "CTD08428": "TPN 8W PPI(T1&2)E&E-92008258-2", "CTD12429": "TPN12W PPI E&E JPR-92008259-02",
+      "CTLI1010": "SPL TL 40A S/F PUNE-82005052-0", "CTTLD315": "TV&TEL-SPN 2+2+10W-91004905-0", "ITAEH063": "CHANGEOVER HANDLE 63A",
+      "SD6887": "8W TPN PDB DRWG. NO.82005331", "SD6888": "4W TPN PDB DRWG. NO.82005327", "SD6889": "8W TPN PDB DRWG. NO.82005332",
+      "SD6890": "8W TPN L&P DB DRG.NO.82005333", "SD6891": "8W TPN LDB DRWG. NO.82005334", "SD6892": "6W TPN LDB DRWG. NO.82005329",
+      "SD6893": "4W TPN LDB DRWG. NO.82005328", "SD6894": "8W TPN UPS DB DRG. NO.82005335", "SD6895": "6W TPN UPS DB DRG. NO.82005330",
+      "SD6896": "4W TPN UPS DB DRG. NO.82005326", "SD6897": "8W TPN UPS DB DRG. NO.82005325", "TDA45193": "TIME SWITCH DIGITAL ASTRO 16A",
+      "T23F100E": "100A 3P 36KA ELE BTICINO MCCB", "T23F160E": "160A 3P 36KA ELE BTICINO MCCB", "T23F160T": "160A 3P 36KA ELE SG T723F160T",
+      "T23F250E": "250A 3P 36KA ELE BTICINO MCCB", "T23H250T": "250A 3P 50KA ELE SG T723H250T", "T724F100": "100A 4P 36kA TM BT MCCB",
+      "800071": "PLATE + FRAME 1M WB", "800072": "PLATE + FRAME 2M WB", "800073": "PLATE + FRAME 3M WB",
+      "800074": "PLATE + FRAME 4M WB", "800076": "PLATE + FRAME 6M WB", "800078": "PLATE + FRAME 8M VERTI  WB",
+      "800079": "PLATE + FRAME 8M HORI WB", "800080": "PLATE + FRAME 10M WB", "800082": "PLATE + FRAME 12M VERT WB",
+      "800084": "PLATE + FRAME 12M HORI WB", "800086": "PLATE + FRAME 16M WB", "800088": "PLATE + FRAME 18M WB",
+      "871111": "TYPE V DB DRG. NO 18020919C", "871112": "CRITCAL DB DRG.NO. 18020919D", "871113": "TYPE III DB DRWG. 18020919A",
+      "871114": "TYPE IV DB DRWG. 18020919 B", "871115": "LDB DRWG. 17190418 B", "871116": "LIGHTING DB 6W DRWG.17770219L",
+      "871117": "LIGHTING DB 12W DRWG.10770219M", "871118": "LIGHTING DB 18W DRWG.17770219N", "871119": "LIGHTING DB DRG. NO.17770219-O",
+      "875180": "SPL. 250A 8W LB DRWG. 82005456", "875181": "SPL. LB 12W DD DRWG.82005387", "875197": "APFC(190KVAR)DRG NO.18050919-B",
+      "875198": "GF PANELDRG. NO.18050919-C", "875199": "TOUP (FF)DRG. NO.18050919-D", "875200": "FFP DRG. NO.18050919-E",
+      "875201": "SFP DRG. NO.18050919-F", "875202": "PUMP PANEL DRG. NO.18050919-G", "875203": "FIRE PANEL DRG. NO.18050919-H",
+      "875204": "VENT. PANEL DRG. NO.18050919-I", "875205": "LIFT PANELDRG. NO.18050919-J", "875206": "MEP DRG. NO.18050919-K",
+      "875207": "CFP DRG. NO.18050919-L", "875208": "HPPDRG. NO.18050919-M", "875209": "TPP DRG. NO.18050919-N",
+      "875210": "2100115072 BBC3?4WDRG.82005399", "875211": "MAIN PANEL DRG. NO.18050919-B", "CLPI1219": "LOADBANK 250A 8W DD- 82005333",
+      "CPDT2237": "PREWIRE TPN12W NBCC 92008006-1", "CPDT4234": "PREWIRE TPN4W NBCC 92008006-1", "CPDT6235": "PREWIRE TPN6W NBCC 92008006-1",
+      "CPDT8236": "P WIRED TPN8W NBCC-92008006,01", "CPPI1194": "MDB DRWG.17780319E", "CPPI1218": "LOADBANK 250A 8W DD- 82005332",
+      "CPPI870": "BBC 100A COPPER BB-82004965-A", "CPSD1435": "PREWIRED SPN 10W (91005007.01)", "CPSD4436": "PREWIRED SPN 14W (91005007.01)",
+      "CPSD6437": "PREWIRED SPN 16W (91005007.01)", "CPTD2438": "PREWIRED TPN 12W (92008238.00)", "CPVD6439": "PREWIRED VTPN 6W (92008239,00",
+      "CSDS6309": "SPL SPN SD6W STAR K-91004915,0", "CSD08416": "SPL SPN DD 8WPURAV.91005011,04", "CSD10397": "SPL SPN 2+8WSIGNA. 91005016-0",
+      "CSD10434": "SPECIAL SPN 10W (91005025.00)", "CSD12415": "SPL SPN 12W-PURAV.91005010,03", "CTD04414": "SPL TPN 4WDB PURAV.92008248,04",
+      "INO1S063": "SPL SDF 63A TPN OPEN BS", "IN10H063": "HANDLE FOR 63A SDF", "IW001250": "FUSE DIN SIZE - 01 250A",
+      "KSLSD012": "DOOR ASSY. SUPERL. SPN 12W DD", "KSPL3398": "VTPN EPDB10 SCM CMBT-14410713Q", "KSPL4414": "PREWIR (2+4)4WSPNDB 91004757-A",
+      "KSPL4415": "PREWIR 12W-2+10 SPN 91004757-B", "KSPL4418": "PREWIR 12W-4+36 TPN 92004778-D", "SD6710": "VIADUCT L DB -2.3-17520918-C",
+      "SD6817": "SD6817 DWG NO: 16840717-A", "SD6818": "SD6818 DWG NO: 16840717-L", "SD6913": "FM AC I/D LP-12 O/G-17960719-A",
+      "SD6914": "FM AC I/D LP 18 O/G-17960719-B", "SD6915": "FM DC I/D LP 6 O/G-17960719-C", "SD6916": "WM AC I/D LP 6 O/G-17960719-D",
+      "SD6917": "WM AC I/D LP 12 O/G-17960719-E", "SD6918": "WM DC I/D LP 6 O/G-17960719-F", "SD6919": "WM AC O/D LP 6 O/G-17960719-G",
+      "SD6920": "WM AC O/D LP 12 O/G-17960719-H", "SD6921": "WM AC O/D LP 18 O/G-17960719-I", "SD6922": "WM DC O/D LP 6 O/G-17960719-J",
+      "SD6923": "WM AC I/D LP -17960719-K", "SD6924": "WM AC I/D LP-17960719-L", "SD6925": "WM AC I/D LP-17960719-M",
+      "SD6926": "FM AC I/D LP-17960719-N", "SD6927": "FM AC I/D LP-17960719-O", "SD6928": "LP9155-12NOR S LIG-18010919-AA",
+      "SD6929": "PP8851-17 ELDB-18010919-AB", "SD6930": "ELP8853-13 E LDB-18010919-AC", "SD6931": "ELP9156-12 ELDB-18010919-AD",
+      "SD6932": "PP8851-01 (APDB)-18010919-AE", "SD6933": "AB-8870 (SPDB) DRG.18010919-AF", "SD6934": "PP8851-13 (APDB) -18010919-AG",
+      "SD6935": "PP9154-15 (APDB) -18010919-AE", "SD6936": "PP9154-16 LDB POW -18010919-AH", "SD6937": "DB-9173-02 DC CLDB-18010919-AI",
+      "SD6938": "DB-8872-01 DC DB-18010919-AJ", "SD6939": "LP9155-14 NOR LGT-18010919-AA", "810409": "SPN 30 A Mains 1.5 A DG\u00a0ACCL",
+      "810410": "SPN 30 A Mains 2.5 A DG\u00a0ACCL", "860715DEL": "FUSE 00-125A DIN(0890021646)", "861210DEL": "FR-1(14X51)40A",
+      "861701DEL": "DMC FB SIZE 00 -3123205800", "861702DEL": "DMC FB SIZE 01 -3123206600", "861703DEL": "DMC FB SIZE 02-3123206800",
+      "861704DEL": "DMC FB SIZE-03 -3123206700", "861711DEL": "F/Puller for DIN-3123206500", "871109": "TYPE III DB DRWG.18020919 AI",
+      "871110": "TYPE IV DB DRWG. 18020919 B1", "871136": "LDB (E309.03.02) DRG.17770219G", "871137": "LDB(E309.03.06) DRG.17770219-H",
+      "871138": "LDB (E309.03.08) DRG.17770219J", "871139": "LDB-E309.03.08M01 DR 17770219K", "871140": "SLDB-1,2,7 CR DRG.18040919-A",
+      "871141": "SLDB-3,4 CR DRG.18040919-B", "871142": "SLDB -5,6 CR DRG.18040919-C", "871143": "SLDB -1 SS DRG.18040919-D",
+      "871144": "SLDB -2 SS DRG.18040919-E", "871145": "SLDB -3 SS DRG.18040919-F", "871146": "MCB DB DC LTG DRG.18040919-G",
+      "875100": "LT PANEL DRG. SLD-17980819-A", "875101": "LT PANEL DRG. SLD-17980819-B", "875102": "SPL 400A 6W DD LB DRG.82005401",
+      "875167": "SPL 250A 8W SD LB DRG.82005418", "875212": "SPL. 250A LB 6W DRG. 82005424", "875213": "SPL. 250A LB 6W DRG. 82005425",
+      "875214": "LTDB-OD-DRG NO.18041019 REV.00", "875215": "LT PANEL-1 DGR.E/201/6829", "875216": "100KVAR APFC DRG.E/202/6829",
+      "875217": "MCC PANEL DRG.E/203/6829", "875218": "LT PANEL-2 DRG.E/204/6829", "875219": "NON ESSN PANEL DRG.17980819-AA",
+      "875220": "ESSN PANEL DRG.17980819-BB", "875221": "LOADBANK 250A 4WDD TP-82005433", "875222": "LOADBANK 400A 4WDD TP-82005432",
+      "875223": "LOADBANK 400A 8WDD TP-82005431", "875256": "DIST. BOARD OD DRG 18161119-A", "875257": "ELECTRICAL PANEL DR 18161119-B",
+      "875258": "LOADBANK 400A 8WSD TP-82005434", "880516": "PREWIRED SPN 12W(91005024,00)", "880517": "PREWIRED SPN 16W(91005024,00)",
+      "880518": "SPECIAL TPN 4W (92008268,00)", "880519": "SPECIAL TPN 6W (92008268,00)", "880520": "SPECIAL TPN 8W (92008268,00)",
+      "880521": "SPECIAL VTPN 4W (92008269,00)", "880522": "SPECIAL VTPN 8W (92008269,00)", "880523": "SPECIAL VTPN 12W(92008269,00)",
+      "880524": "SPECIAL SPN 2+2W (91005079,00)", "880525": "SPECIAL SPN 2+4W (91005079,00)", "880526": "SPL.OPTIPROTV(104003044_EL,02)",
+      "880527": "SPL TPN PPI 12W (92008334,02)", "880528": "SPL TPN PPI 8W (92008334,02)", "880529": "SPL TPN PPI 6W (92008334,02)",
+      "880530": "SPL TPN PPI 4W (92008334,02)", "880531": "SPL SPN 12W DB (91005073,01)", "880532": "SPL SPN 10W DB (91005073,01)",
+      "880533": "SPL SPN 8W DB (91005073,01)", "IW000100": "FUSE DIN SIZE - 00  100A", "IW000125": "FUSE DIN SIZE - 00  125A",
+      "IW000160": "FUSE DIN SIZE - 00  160A", "IW001200": "FUSE DIN SIZE - 01 200A", "IW002400": "FUSE DIN SIZE - 02 400A",
+      "IW003630": "FUSE DIN SIZE - 03 630A", "T724F160T": "160A 4P 36KA ELE SG BT MCCB", "T724F250T": "250A 4P 36KA ELE SG BT MCCB",
+      "811548": "100A SP OPTIPRO ISOLATOR", "860711DEL": "FUSE 00-50A DIN (891544346)", "860712DEL": "FUSE 00-63A DIN (891544446)",
+      "860716DEL": "FUSE 00-160A DIN (890021746)", "861203DEL": "FR-1 (14X51) 6A-890261446", "861205DEL": "FR-1 (14X51) 10A-890261246",
+      "861207DEL": "FR-1 (14X51) 20A-890264146", "861208DEL": "FR-1 (14X51) 25A-890261346", "875259": "LB 250A 4W DD TP(82005438)",
+      "IW000080": "FUSE DIN SIZE - 00  80A", "IW002315": "FUSE DIN SIZE - 02 315A", "871147": "LTG PANEL OD-17850519-A R05",
+      "880534": "OPTSPL SPN 16W Mivan87002053R0", "880535": "OPTSPL SPN 12W Mivan87002053R0", "880547": "SPL TPN 12W SIKKA(92008369,00)",
+      "875234": "Loadbank DB 400A 8W DD TP O/G", "800161SB": "ELVIRA 1M PLATE+FR EL SBI BLUE", "800162SB": "ELVIRA 2M PLATE+FR EL SBI BLUE",
+      "800163SB": "ELVIRA 3M PLATE+FR EL SBI BLUE", "800164SB": "ELVIRA 4M PLATE+FR EL SBI BLUE", "800165SB": "ELVIRA 12M PLAT+FR EL SBI BLUE",
+      "800166SB": "ELVIRA 6M PLATE+FR EL SBI BLUE", "800168SB": "ELVIRA 8M(H)PLAT+FR EL SBI BLU", "875260": "LTG & PDB Drg. 18121119.04",
+      "875261": "LOADBANK 400A 4W DDTP-82005450", "875262": "LOADBANK 250A 4W DDTP-82005438", "875263": "LOADBANK 315A 4W DDTP-82005452",
+      "875264": "LOADBANK 250A 4W DDTP-82005453", "880548": "SPL SPN 8W DD (91005090,00)", "88551": "OPTIPRO REPLACEMENT /FOC",
+      "88552": "SAMPLE OPTIPRO DB SPN", "88553": "SAMPLE OPTIPRO DB TPN", "88554": "SAMPLE OPTIPRO DB VTPN MCCB",
+      "88555": "SAMPLE OPTIPRO DB FLEXY", "88556": "SAMPLE OPTIPRO DB 7 SEGMENT", "88557": "SAMPLE OPTIPRO DB HORIZONTAL",
+      "800201": "1M PL+FR SILVER LIGHT PURPLE", "800202": "2M PL+FR SILVER LIGHT PURPLE", "800203": "3M PL+FR SILVER LIGHT PURPLE",
+      "800204": "4M PL+FR SILVER LIGHT PURPLE", "800205": "6M PL+FR SILVER LIGHT PURPLE", "800206": "8M H PL+FR SILVER LIGHT PURPLE",
+      "800207": "8M V PL+FR SILVER LIGHT PURPLE", "800208": "12M PL+FR SILVER LIGHT PURPLE", "800209": "16M PL+FR SILVER LIGHT PURPLE",
+      "800210": "18M PL+FR SILVER LIGHT PURPLE", "800211": "1M PL+FR INOX SILVER", "800212": "2M PL+FR INOX SILVER",
+      "800213": "3M PL+FR INOX SILVER", "800214": "4M PL+FR INOX SILVER", "800215": "6M PL+FR INOX SILVER",
+      "800216": "8M H PL+FR INOX SILVER", "800217": "8M V PL+FR INOX SILVER", "800218": "12M PL+FR INOX SILVER",
+      "800219": "16M PL+FR INOX SILVER", "800220": "18M PL+FR INOX SILVER", "800221": "1M PL+FR MATT POLARISED GREY",
+      "800222": "2M PL+FR MATT POLARISED GREY", "800223": "3M PL+FR MATT POLARISED GREY", "800224": "4M PL+FR MATT POLARISED GREY",
+      "800225": "6M PL+FR MATT POLARISED GREY", "800226": "8M H PL+FR MATT POLARISED GREY", "800227": "8M V PL+FR MATT POLARISED GREY",
+      "800228": "12M PL+FR MATT POLARISED GREY", "800229": "16M PL+FR MATT POLARISED GREY", "800230": "18M PL+FR MATT POLARISED GREY",
+      "800231": "1M PL+FR ASH PURPLE", "800232": "2M PL+FR ASH PURPLE", "800233": "3M PL+FR ASH PURPLE",
+      "800234": "4M PL+FR ASH PURPLE", "800235": "6M PL+FR ASH PURPLE", "800236": "8M H PL+FR ASH PURPLE",
+      "800237": "8M V PL+FR ASH PURPLE", "800238": "12M PL+FR ASH PURPLE", "800239": "16M PL+FR ASH PURPLE",
+      "800240": "18M PL+FR ASH PURPLE", "811925DA": "OPTI. 7 SEG 4W DA W/O INN.SH.", "811927DA": "OPTI. 7 SEG 8W DA W/O INN.SH.",
+      "875265": "LOAD BANK 250ATP 4WDD-82005451", "GDSFR001": "GOLDLINE DC-6R MCB SP 1A 130V", "GDSFR002": "GOLDLINE DC-6R MCB SP 2A 130V",
+      "GDSFR004": "GOLDLINE DC-6R MCB SP 04A 130V", "GDSFR005": "GOLDLINE DC-6R MCB SP 05A 130V", "GDSFR006": "GOLDLINE DC-6R MCB SP 06A 130V",
+      "GDSFR010": "GOLDLINE DC-6R MCB SP 10A 130V", "GDSFR015": "GOLDLINE DC-6R MCB SP 15A 130V", "GDSFR016": "GOLDLINE DC-6R MCB SP 16A 130V",
+      "GDSFR020": "GOLDLINE DC-6R MCB SP 20A 130V", "GDSFR025": "GOLDLINE DC-6R MCB SP 25A 130V", "GDSFR032": "GOLDLINE DC-6R MCB SP 32A 130V",
+      "GDSFR035": "GOLDLINE DC-6R MCB SP 35A 130V", "GDSFR040": "GOLDLINE DC-6R MCB SP 40A 130V", "GDSFR2P5": "GOLDLINE DC-6R MCB SP2.5A 130V",
+      "800160S": "6A Mini modular MCB 1M", "800160T": "10A Mini modular MCB 1M", "875227": "LB250A 4W DD TP DRG 82005207-C",
+      "875232": "LB400A 4W DD TP Drg.82005206-A", "875266": "Lighting Panel 12W(18240129-B)", "875267": "12W AC LP I/D 32A D-18240120-A",
+      "875268": "Lighting Panel 6W (18240120-C)", "875269": "LB 250A 8W DD TP Drg.82005471", "880550": "Optipro SPN 8W+14M (91005091)",
+      "880551": "SPL TPN 4W DB(92008384,00)", "880552": "SPL TPN 6W DB(92008385,00)", "880553": "SPL TPN 8W DB(92008386,00)",
+      "880554": "SPL TPN 12W DB(92008387,00)", "880555": "SPL SPN 8W DB(91005092,00)", "880556": "SPL SPN 12W DB(91005093,00)",
+      "880557": "SPL VTPN 4W DB(92008388,00)", "880558": "SPL VTPN 8W DB(92008389,00)", "880559": "SPL VTPN 12W DB(92008390,00)",
+      "880560": "SPL SPN 16W DB(91005094,00)", "880561": "SPL SPN 12W DB (91005095,00)", "880562": "SPL SPN 16W DB (91005096,00)",
+      "880563": "SPL TPN 6W DB (92008392,00)", "880564": "SPL TPN 8W DB (92008393,00)", "880565": "SPL TPN 12W DB (92008394,00)",
+      "880566": "SPL VTPN 4W DB (92008391,00)", "880567": "SPL VTPN 8W DB (92008391,00)", "880568": "SPL VTPN 12W DB (92008391,00)",
+      "811740": "25A 30mA DP RCCB CARETRON TYPE", "811741": "40A 30mA DP RCCB CARETRON TYPE", "811742": "63A 30mA DP RCCB CARETRON TYPE",
+      "811743": "25A 100mA DP RCCB CARETRON TYP", "811744": "40A 100mA DP RCCB CARETRON TYP", "811745": "63A 100mA DP RCCB CARETRON TYP",
+      "811746": "25A 300mA DP RCCB CARETRON TYP", "811747": "40A 300mA DP RCCB CARETRON TYP", "811748": "63A 300mA DP RCCB CARETRON TYP",
+      "811749": "25A 30mA FP RCCB CARETRON TYPE", "811750": "40A 30mA FP RCCB CARETRON TYPE", "811751": "63A 30mA FP RCCB CARETRON TYPE",
+      "811752": "25A 100mA FP RCCB CARETRON TYP", "811753": "40A 100mA FP RCCB CARETRON TYP", "811754": "63A 100mA FP RCCB CARETRON TYP",
+      "811755": "25A 300mA FP RCCB CARETRON TYP", "811756": "40A 300mA FP RCCB CARETRON TYP", "811757": "63A 300mA FP RCCB CARETRON TYP",
+      "875229": "Loadbank 400A 8W DD Dr.8200547", "875270": "SPN 12W IP54 DRG.NO.82005458", "875271": "LDB-3 DRG. 18230120-A",
+      "875272": "ELDB-3 DRG. 18230120-B", "875273": "LDB-4 DRG. 18230120-C", "875274": "ELDB-4 DRG. 18230120-D",
+      "875275": "ELDB-2 DRG. 18230120-E", "875276": "LDB-5 DRG. 18230120-F", "875277": "ELDB-5 DRG. 18230120-G",
+      "875278": "SPN DB-2 DRG. 18230120-H", "875279": "ACDB-3 DRG. 18230120-I", "875280": "ACDB-4 DRG. 18230120-J",
+      "875281": "ACDB-5 DRG. 18230120-K", "875282": "EM. ACDB-3 DRG. 18230120-L", "875283": "LDB-6 DRG. 18230120-M",
+      "875284": "ELDB-6 DRG. 18230120-N", "875285": "LDB-1 DRG. 18230120-O", "875286": "ELDB-1 DRG. 18230120-P",
+      "875287": "LDB-7 DRG. 18230120-Q", "875288": "ELDB-7 DRG. 18230120-R", "875289": "ELDB-8 DRG. 18230120-S",
+      "875290": "EM. ACDB-5 DRG. 18230120-T", "875291": "ACDB-6 DRG. 18230120-U", "875292": "ACDB-7 DRG. 18230120-V",
+      "875293": "ACDB-1 DRG. 18230120-W", "875294": "SPN DB-1 DRG. 18230120-X", "875295": "SPN DB-2 DRG. 18230120-Y",
+      "875296": "SLDB-2 DRG. 18230120-Z", "875297": "MLDB-1 DRG. 18230120-AA", "875298": "MLDB-2 DRG. 18230120-AB",
+      "875299": "EM. ACDB-1 DRG. 18230120-AC", "875300": "EM. ACDB-2 DRG. 18230120-AD", "875301": "EM. ACDB-4 DRG. 18230120-AE",
+      "875302": "EM. ACDB-6 DRG. 18230120-AF", "875303": "EM. ACDB-7 DRG. 18230120-AG", "875304": "PDB DRG. 18230120-AH",
+      "875305": "MPDB-1 DRG. 18230120-AI", "875306": "MPDB-2 DRG. 18230120-AJ", "875307": "SLDB-1 DRG. 18230120-AK",
+      "875308": "ACDB-2 DRG. 18230120-AL", "875309": "LIGHTING DB 6W (18230120-AM)", "875310": "LDB-2 DRG. 18230120-AN",
+      "875311": "MLDB-3 DRG. 18230120-AO", "875312": "LTG & PDB-1 DRG. 18280220-A", "875313": "LTG & PDB-2 DRG. 18280220-B",
+      "875314": "SLDB DRG. 18280220-C", "875315": "EMERG. LDB DRG. 18280220-D", "875316": "TPN 8W+16M (18280220-E)",
+      "875317": "LOADBANK 400A 8W DD(82005475)", "875318": "LOADBANK 400A 4W DD(82005474)", "875319": "SPL.VTPN 12W IP54 (82005472)",
+      "875320": "LDB-1 DRG. 18260120-A", "875321": "LDB-2 DRG. 18260120-B", "875322": "LDB-3 DRG. 18260120-C",
+      "875323": "PDB-1 DRG. 18260120-D", "875324": "PDB-2 DRG. 18260120-E", "875325": "PDB-3 DRG. 18260120-F",
+      "875326": "RDB-1 DRG. 18260120-G", "875327": "RDB-2 DRG. 18260120-H", "875328": "RDB-3 DRG. 18260120-I",
+      "875329": "UPS DB-1 DRG. 18260120-J", "875330": "UPS DB-2 DRG. 18260120-K", "875331": "UPS DB-3 DRG. 18260120-L",
+      "875332": "SDB-1 DRG. 18260120-M", "875333": "SDB-2 DRG. 18260120-N", "875334": "SDB-3 DRG. 18260120-O",
+      "875335": "SDB-4 DRG. 18260120-P", "875336": "ACDB-1 DRG. 18260120-Q", "875337": "ACDB-2 DRG. 18260120-R",
+      "875338": "ACDB-3 DRG. 18260120-S", "875339": "ACDB-4 DRG. 18260120-T", "875340": "ACDB-5 DRG. 18260120-U",
+      "875341": "TPN 6W (18260120-V)", "875342": "TPN 4W (18260120-W)", "875343": "MLDB-1 DRG. 18260120-X",
+      "875344": "MPDB-1 DRG. 18260120-Y", "875345": "PANEL-1 (18260120-Z)", "875346": "ELDB DRG. 18260120-AA",
+      "875347": "SPDB DRG. 18260120-AB", "875348": "PDB DRG. 18260120-AC", "875349": "TPN 6W (18260120-AD)",
+      "875350": "ACDB-1 DRG. 18260120-AE", "875351": "ACDB-2 DRG. 18260120-AF", "875352": "TPN 8W (18260120-AG)",
+      "875353": "SPL.VTPN 12W IP54 (82005473)", "875354": "LOADBANK 250A 8W DD(82005479)", "875355": "16W SPN DB (18260120-AH)",
+      "875356": "MLDB-2 DRG. 18260120-AI", "875357": "MPDB-2 DRG. 18260120-AJ", "875358": "SPN 12W DRG. 18260120-AK",
+      "875359": "LOADBANK 630A 12WDD(82005476)", "875360": "SPL. DB SPN 16W+16W(82005478)", "880569": "SPL.SPN 12W DD (91005104)",
+      "880570": "SPL. SPN 8W DD(91005105)", "880571": "SPL. TPN 6W DD (92008402)", "880572": "SPL. TPN 8W DD (92008403)",
+      "880573": "SPL. VTPN 4W DD (92008404)", "880574": "SPL. VTPN 6W DD (92008405)", "880575": "SPL. VTPN 8W DD (92008406)",
+      "880576": "SPL. VTPN 12W DD (92008407)", "880577": "SPL.TPN 12W DD(92008408)", "880578": "SPL. SPN 16W DD (91005106)",
+      "880579": "SPL. TPN 4W DD (92008409)", "880580": "SPL. SPN 8W+14M (91005107)", "880581": "SPL. TPN 16W DD (92008410)",
+      "880582": "SPL. TPN 8W (92008411)", "880583": "SPL. TPN 12W (92008412)", "880584": "SPL. TPN 6W (92008413)",
+      "880585": "SPL. SPN 16W (91005108)", "880586": "SPL. SPN 8W+14M (91005109)", "880587": "SPL. SPN 6W+14M (91005110)",
+      "880588": "SPL. SPN 12W+14M (91005111)", "880589": "SPL. SPN 8W+14M (91005112)", "880590": "SPL. TPN 6W (92008415)",
+      "880591": "SPL. TPN 8W (92008416)", "880592": "SPL. TPN 12W (92008417)", "880593": "SPL. SPN 6W (91005113)",
+      "880594": "SPL. SPN 8W (91005114)", "880595": "SPL. SPN 12W (91005115)", "880596": "SPL. SPN 16W (91005116)",
+      "880597": "SPL. SPN 6W (91005117)", "880598": "SPL. SPN 8W (91005118)", "880599": "SPL. SPN 12W (91005119)",
+      "880600": "SPL. SPN 16W (91005120)", "880601": "SPL. TPN 4W (92008418)", "880602": "SPL. TPN 6W (92008419)",
+      "880603": "SPL. TPN 8W (92008420)", "880604": "SPL. TPN 12W (92008421)", "880605": "SPL. SPN 8W (91005121)",
+      "880606": "SPL. SPN 12W (91005122)", "880607": "SPL. SPN 16W (91005123)", "880608": "SPL. TPN 4W (92008422)",
+      "880609": "SPL. TPN 6W (92008423)", "880610": "SPL. TPN 8W (92008424)", "880611": "SPL. TPN 12W (92008425)",
+      "880612": "SPL. SPN 16W (91005124)", "880613": "SPL. SPN 12W (91005125)", "880614": "SPL. SPN 8W (91005126)",
+      "880615": "SPL. TPN 4W (92008426)", "880616": "SPL. TPN 6W (92008427)", "880617": "SPL. TPN 8W (92008428)",
+      "880618": "SPL. TPN 12W (92008429)", "880619": "SPL. SPN 12W (91005127)", "880620": "SPL. SPN 16W (91005128)",
+      "880621": "SPL. TPN 6W (92008430)", "880622": "SPL. TPN 8W (92008431)", "880623": "SPL. TPN 12W (92008432)",
+      "880624": "SPL. VTPN 4W (92008433)", "880625": "SPL. VTPN 8W (92008434)", "880626": "SPL. VTPN 12W (92008435)",
+      "880627": "SPL. SPN 8W (91005129)", "880628": "SPL. SPN 12W (91005130)", "880629": "SPL. SPN 16W (91005131)",
+      "880630": "SPL. TPN 4W (92008436)", "880631": "SPL. TPN 6W (92008437)", "880632": "SPL. TPN 8W (92008438)",
+      "880633": "SPL. TPN 12W (92008439)", "880634": "SPL. VTPN 4W (92008440)", "880635": "SPL. VTPN 6W (92008441)",
+      "880636": "SPL. VTPN 8W (92008442)", "880637": "SPL. VTPN 12W (92008443)", "880638": "SPL. SPN 8W (91005132)",
+      "880639": "SPL. SPN 12W (91005133)", "880640": "SPL. SPN 16W (91005134)", "880641": "SPL. TPN 4W (92008444)",
+      "880642": "SPL. TPN 6W (92008445)", "880643": "SPL. TPN 8W (92008446)", "880644": "SPL. TPN 12W (92008447)",
+      "880645": "SPL. VTPN 4W (92008448)", "880646": "SPL. VTPN 6W (92008449)", "880647": "SPL. VTPN 8W (92008450)",
+      "880648": "SPL. VTPN 12W (92008451)", "880649": "SPL. SPN 12W (91005135)", "880650": "SPL. SPN 16W (91005136)",
+      "880651": "SPL. TPN 6W (92008452)", "880652": "SPL. TPN 8W (92008453)", "880653": "SPL. TPN 12W (92008454)",
+      "880654": "SPL. VTPN 4W (92008455)", "880655": "SPL. VTPN 8W (92008456)", "880656": "SPL. VTPN 12W (92008457)",
+      "880657": "SPL. SPN 12W (91005137)", "880658": "SPL. SPN 16W (91005138)", "880659": "SPL. TPN 6W (92008458)",
+      "880660": "SPL. TPN 8W (92008459)", "880661": "SPL. TPN 12W (92008460)", "880662": "SPL. VTPN 4W (92008461)",
+      "880663": "SPL. VTPN 8W (92008462)", "880664": "SPL. VTPN 12W (92008463)", "880665": "SPL. SPN 8W (91005139)",
+      "880666": "SPL. SPN 12W (91005140)", "880667": "SPL. SPN 16W (91005141)", "880668": "SPL. TPN 4W (92008464)",
+      "880669": "SPL. TPN 6W (92008465)", "880670": "SPL. TPN 8W (92008466)", "880671": "SPL. TPN 12W (92008467)",
+      "880672": "SPL. VTPN 4W (92008468)", "880673": "SPL. VTPN 6W (92008469)", "880674": "SPL. VTPN 8W (92008470)",
+      "880675": "SPL. VTPN 12W (92008471)", "880676": "SPL. SPN 8W (91005142)", "880677": "SPL. SPN 12W (91005143)",
+      "880678": "SPL. SPN 16W (91005144)", "880679": "SPL. TPN 4W (92008472)", "880680": "SPL. TPN 6W (92008473)",
+      "880681": "SPL. TPN 8W (92008474)", "880682": "SPL. TPN 12W (92008475)", "880683": "SPL. VTPN 4W (92008476)",
+      "880684": "SPL. VTPN 6W (92008477)", "880685": "SPL. VTPN 8W (92008478)", "880686": "SPL. VTPN 12W (92008479)",
+      "880687": "SPL. SPN 8W (91005145)", "880688": "SPL. SPN 12W (91005146)", "880689": "SPL. SPN 16W (91005147)",
+      "880690": "SPL. TPN 4W (92008480)", "880691": "SPL. TPN 6W (92008481)", "880692": "SPL. TPN 8W (92008482)",
+      "880693": "SPL. TPN 12W (92008483)", "880694": "SPL. VTPN 4W (92008484)", "880695": "SPL. VTPN 6W (92008485)",
+      "880696": "SPL. VTPN 8W (92008486)", "880697": "SPL. VTPN 12W (92008487)", "880698": "SPL. SPN 12W (91005148)",
+      "880699": "SPL. SPN 16W (91005149)", "880700": "SPL. TPN 6W (92008488)", "880701": "SPL. TPN 8W (92008489)",
+      "880702": "SPL. TPN 12W (92008490)", "880703": "SPL. VTPN 4W (92008491)", "880704": "SPL. VTPN 8W (92008492)",
+      "880705": "SPL. VTPN 12W (92008493)", "880706": "SPL. SPN 12W (91005150)", "880707": "SPL. SPN 16W (91005151)",
+      "880708": "SPL. TPN 6W (92008494)", "880709": "SPL. TPN 8W (92008495)", "880710": "SPL. TPN 12W (92008496)",
+      "880711": "SPL. VTPN 4W (92008497)", "880712": "SPL. VTPN 8W (92008498)", "880713": "SPL. VTPN 12W (92008499)",
+      "880714": "SPL. SPN 12W (91005152)", "880715": "SPL. SPN 16W (91005153)", "880716": "SPL. TPN 6W (92008500)",
+      "880717": "SPL. TPN 8W (92008501)", "880718": "SPL. TPN 12W (92008502)", "880719": "SPL. VTPN 4W (92008503)",
+      "880720": "SPL. VTPN 8W (92008504)", "880721": "SPL. VTPN 12W (92008505)"
+    };
+
+    const STORAGE_KEY = 'novateur_stock_order_rows_v1';
+    const AUTH_KEY = 'novateur_stock_order_auth_v1';
+    const AUTH_MOBILE = '8119061247';
+    const AUTH_PASS = 'kishan31539';
+    const DEFAULT_ROWS = 5;
+
+    let rows = [];
+    let clearArmed = false;
+    let clearTimer = null;
+
+    // Login DOM references
+    const loginScreen = document.getElementById('login-screen');
+    const appWrapper = document.getElementById('app-wrapper');
+    const loginForm = document.getElementById('login-form');
+    const loginMobile = document.getElementById('login-mobile');
+    const loginPassword = document.getElementById('login-password');
+    const togglePassword = document.getElementById('toggle-password');
+    const loginError = document.getElementById('login-error');
+    const btnLogout = document.getElementById('btn-logout');
+
+    // DOM references
+    const cardList = document.getElementById('card-list');
+    const tableBody = document.getElementById('table-body');
+    const summaryBadge = document.getElementById('summary-badge');
+    const statusBanner = document.getElementById('status-banner');
+    const btnAdd = document.getElementById('btn-add');
+    const btnClear = document.getElementById('btn-clear');
+    const btnDl = document.getElementById('btn-dl');
+
+    // Populate <datalist> for offline autocomplete
+    function populateDatalist() {
+      const dl = document.getElementById('item-codes');
+      const frag = document.createDocumentFragment();
+      for (const code of Object.keys(D)) {
+        const opt = document.createElement('option');
+        opt.value = code;
+        opt.textContent = D[code];
+        frag.appendChild(opt);
+      }
+      dl.appendChild(frag);
+    }
+
+    // Lookup description by exact uppercase trimmed code
+    function lookupDesc(code) {
+      const key = (code || '').trim().toUpperCase();
+      if (!key) return { text: '', notFound: false };
+      if (Object.prototype.hasOwnProperty.call(D, key)) {
+        return { text: D[key], notFound: false };
+      }
+      return { text: 'Code not found', notFound: true };
+    }
+
+    // Show non-blocking inline status toast
+    let toastTimer = null;
+    function showToast(msg, type = 'info') {
+      const styles = {
+        info: 'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/80 dark:text-blue-200 dark:border-blue-800',
+        success: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-200 dark:border-emerald-800',
+        error: 'bg-red-50 text-red-800 border-red-200 dark:bg-red-950/80 dark:text-red-200 dark:border-red-800'
+      };
+      statusBanner.className = `mb-3 px-3.5 py-2.5 rounded-xl text-sm font-medium border transition-all ${styles[type] || styles.info}`;
+      statusBanner.textContent = msg;
+      statusBanner.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        statusBanner.classList.add('hidden');
+      }, 3000);
+    }
+
+    // Save current rows to localStorage
+    function saveRows() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(rows));
+      } catch (err) {
+        console.warn('localStorage save failed:', err);
+      }
+    }
+
+    // Load rows from localStorage or initialize 5 empty rows
+    function loadRows() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            rows = parsed.map(r => ({
+              code: String(r.code || ''),
+              qty: String(r.qty || '')
+            }));
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('localStorage load failed:', err);
+      }
+      rows = Array.from({ length: DEFAULT_ROWS }, () => ({ code: '', qty: '' }));
+    }
+
+    // Update live summary badge (total non-empty items & total quantity)
+    function updateSummary() {
+      let itemCount = 0;
+      let totalQty = 0;
+      for (const r of rows) {
+        const hasCode = r.code.trim().length > 0;
+        const q = parseFloat(r.qty);
+        const hasQty = !isNaN(q) && q > 0;
+        if (hasCode || hasQty) {
+          itemCount++;
+        }
+        if (hasQty) {
+          totalQty += q;
+        }
+      }
+      const qtyLabel = Number.isInteger(totalQty) ? totalQty : totalQty.toFixed(2);
+      summaryBadge.textContent = `${itemCount} ${itemCount === 1 ? 'item' : 'items'} • Qty ${qtyLabel}`;
+    }
+
+    // Helper to focus specific input in whichever layout is currently visible
+    function focusField(index, field) {
+      const isMobile = window.matchMedia('(max-width: 639px)').matches;
+      const container = isMobile ? cardList : tableBody;
+      const target = container.querySelector(`[data-row="${index}"][data-field="${field}"]`);
+      if (target) {
+        target.focus();
+        target.select?.();
+      }
+    }
+
+    // Sync description and value across both mobile card and desktop table for a row
+    function syncRowUI(index) {
+      const row = rows[index];
+      if (!row) return;
+      const desc = lookupDesc(row.code);
+
+      // Update mobile card description
+      const mDesc = cardList.querySelector(`[data-desc="${index}"]`);
+      if (mDesc) {
+        mDesc.textContent = desc.text || 'Material description auto-fills here';
+        mDesc.className = desc.notFound
+          ? 'text-sm font-semibold text-red-600 dark:text-red-400 break-words leading-snug'
+          : desc.text
+            ? 'text-sm font-medium text-slate-800 dark:text-slate-100 break-words leading-snug'
+            : 'text-xs italic text-slate-400 dark:text-slate-500';
+      }
+
+      // Update desktop table description
+      const dDesc = tableBody.querySelector(`[data-desc="${index}"]`);
+      if (dDesc) {
+        dDesc.textContent = desc.text;
+        dDesc.className = desc.notFound
+          ? 'py-2 px-3 text-sm font-semibold text-red-600 dark:text-red-400'
+          : 'py-2 px-3 text-sm text-slate-800 dark:text-slate-100';
+      }
+
+      // Keep opposite layout's inputs synced
+      document.querySelectorAll(`[data-row="${index}"][data-field="code"]`).forEach(el => {
+        if (el !== document.activeElement) el.value = row.code;
+      });
+      document.querySelectorAll(`[data-row="${index}"][data-field="qty"]`).forEach(el => {
+        if (el !== document.activeElement) el.value = row.qty;
+      });
+    }
+
+    // Handle input changes
+    function onCodeInput(index, value) {
+      rows[index].code = value;
+      syncRowUI(index);
+      updateSummary();
+      saveRows();
+    }
+
+    function onQtyInput(index, value) {
+      // Allow digits only for clean numeric entry
+      rows[index].qty = value.replace(/[^0-9]/g, '');
+      syncRowUI(index);
+      updateSummary();
+      saveRows();
+    }
+
+    // Handle Enter key navigation
+    function onKeyDown(e, index, field) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (field === 'code') {
+          focusField(index, 'qty');
+        } else if (field === 'qty') {
+          if (index === rows.length - 1) {
+            addRow(true);
+          } else {
+            focusField(index + 1, 'code');
+          }
+        }
+      }
+    }
+
+    // Add a new row
+    function addRow(shouldFocus = false) {
+      rows.push({ code: '', qty: '' });
+      saveRows();
+      render();
+      updateSummary();
+      const newIdx = rows.length - 1;
+      if (shouldFocus) {
+        setTimeout(() => focusField(newIdx, 'code'), 20);
+      }
+    }
+
+    // Delete a single row
+    function deleteRow(index) {
+      if (rows.length <= 1) {
+        rows[0] = { code: '', qty: '' };
+      } else {
+        rows.splice(index, 1);
+      }
+      saveRows();
+      render();
+      updateSummary();
+    }
+
+    // Clear all rows with double-tap confirmation
+    function handleClear() {
+      if (!clearArmed) {
+        clearArmed = true;
+        btnClear.textContent = 'Tap to Confirm';
+        btnClear.classList.add('!bg-red-600', '!text-white', '!border-red-600');
+        clearTimeout(clearTimer);
+        clearTimer = setTimeout(() => {
+          resetClearButton();
+        }, 3000);
+        return;
+      }
+      resetClearButton();
+      rows = Array.from({ length: DEFAULT_ROWS }, () => ({ code: '', qty: '' }));
+      saveRows();
+      render();
+      updateSummary();
+      showToast('Order cleared to 5 empty rows.', 'info');
+    }
+
+    function resetClearButton() {
+      clearArmed = false;
+      clearTimeout(clearTimer);
+      btnClear.textContent = 'Clear';
+      btnClear.classList.remove('!bg-red-600', '!text-white', '!border-red-600');
+    }
+
+    // Render both mobile cards and desktop table
+    function render() {
+      // Mobile cards
+      cardList.innerHTML = '';
+      const cardFrag = document.createDocumentFragment();
+
+      rows.forEach((row, i) => {
+        const desc = lookupDesc(row.code);
+        const card = document.createElement('div');
+        card.className = 'row-enter bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-3';
+
+        const descClass = desc.notFound
+          ? 'text-sm font-semibold text-red-600 dark:text-red-400 break-words leading-snug'
+          : desc.text
+            ? 'text-sm font-medium text-slate-800 dark:text-slate-100 break-words leading-snug'
+            : 'text-xs italic text-slate-400 dark:text-slate-500';
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="inline-flex items-center justify-center min-w-[28px] h-6 px-2 rounded-full text-xs font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+              #${i + 1}
+            </span>
+            <button type="button" data-del="${i}" aria-label="Delete row ${i + 1}" class="w-8 h-8 -mr-1 -mt-1 flex items-center justify-center rounded-full text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/60 dark:hover:text-red-400 active:scale-95 transition text-lg leading-none">
+              &times;
+            </button>
+          </div>
+          <div class="grid grid-cols-[1fr_104px] gap-2.5">
+            <label class="block">
+              <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Item No.</span>
+              <input
+                type="text"
+                list="item-codes"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                placeholder="e.g. 800000"
+                data-row="${i}"
+                data-field="code"
+                value="${escapeHtml(row.code)}"
+                class="order-input w-full px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-slate-900 dark:text-white font-semibold placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              />
+            </label>
+            <label class="block">
+              <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Quantity</span>
+              <input
+                type="text"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                autocomplete="off"
+                placeholder="0"
+                data-row="${i}"
+                data-field="qty"
+                value="${escapeHtml(row.qty)}"
+                class="order-input w-full px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-slate-900 dark:text-white font-semibold text-right placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              />
+            </label>
+          </div>
+          <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+            <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-0.5">Material Description</span>
+            <p data-desc="${i}" class="${descClass}">${escapeHtml(desc.text || 'Material description auto-fills here')}</p>
+          </div>
+        `;
+        cardFrag.appendChild(card);
+      });
+      cardList.appendChild(cardFrag);
+
+      // Desktop table
+      tableBody.innerHTML = '';
+      const tblFrag = document.createDocumentFragment();
+      rows.forEach((row, i) => {
+        const desc = lookupDesc(row.code);
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors';
+        const descClass = desc.notFound
+          ? 'py-2 px-3 text-sm font-semibold text-red-600 dark:text-red-400'
+          : 'py-2 px-3 text-sm text-slate-800 dark:text-slate-100';
+
+        tr.innerHTML = `
+          <td class="py-2 px-3 text-center text-sm font-semibold text-slate-500 dark:text-slate-400">${i + 1}</td>
+          <td class="py-2 px-3">
+            <input
+              type="text"
+              list="item-codes"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              placeholder="Item code"
+              data-row="${i}"
+              data-field="code"
+              value="${escapeHtml(row.code)}"
+              class="order-input w-full px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            />
+          </td>
+          <td data-desc="${i}" class="${descClass}">${escapeHtml(desc.text)}</td>
+          <td class="py-2 px-3">
+            <div class="flex items-center gap-1.5">
+              <input
+                type="text"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                autocomplete="off"
+                placeholder="0"
+                data-row="${i}"
+                data-field="qty"
+                value="${escapeHtml(row.qty)}"
+                class="order-input w-full px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold text-right placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              />
+              <button type="button" data-del="${i}" aria-label="Delete row ${i + 1}" class="shrink-0 w-9 h-9 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/60 dark:hover:text-red-400 transition text-lg leading-none">
+                &times;
+              </button>
+            </div>
+          </td>
+        `;
+        tblFrag.appendChild(tr);
+      });
+      tableBody.appendChild(tblFrag);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Export to .xlsx using SheetJS (ONLY the 4 requested columns)
+    function downloadExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Excel library failed to load. Check internet connection.', 'error');
+        return;
+      }
+
+      const exportRows = [];
+      let sl = 1;
+      for (const r of rows) {
+        const code = r.code.trim().toUpperCase();
+        const qtyStr = r.qty.trim();
+        if (!code && !qtyStr) continue;
+        const desc = lookupDesc(code).text;
+        const qtyVal = qtyStr ? parseInt(qtyStr, 10) : '';
+        exportRows.push({
+          'Sl. No.': sl++,
+          'Item No.': code,
+          'Material Description': desc,
+          'Quantity': qtyVal
+        });
+      }
+
+      if (exportRows.length === 0) {
+        showToast('Please enter at least one item before downloading.', 'error');
+        return;
+      }
+
+      const ws = XLSX.utils.json_to_sheet(exportRows, {
+        header: ['Sl. No.', 'Item No.', 'Material Description', 'Quantity']
+      });
+      ws['!cols'] = [
+        { wch: 9 },
+        { wch: 16 },
+        { wch: 40 },
+        { wch: 12 }
+      ];
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Stock Order');
+
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const fileName = `Stock_Order_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.xlsx`;
+      XLSX.writeFile(wb, fileName);
+      showToast(`Downloaded ${fileName} (${exportRows.length} items).`, 'success');
+    }
+
+    // Delegated event listeners for both mobile cards and desktop table
+    function bindContainerEvents(container) {
+      container.addEventListener('input', (e) => {
+        const el = e.target;
+        const idx = Number(el.dataset.row);
+        const field = el.dataset.field;
+        if (Number.isNaN(idx) || !field) return;
+        if (field === 'code') onCodeInput(idx, el.value);
+        if (field === 'qty') {
+          const cleaned = el.value.replace(/[^0-9]/g, '');
+          if (el.value !== cleaned) el.value = cleaned;
+          onQtyInput(idx, cleaned);
+        }
+      });
+
+      container.addEventListener('keydown', (e) => {
+        const el = e.target;
+        const idx = Number(el.dataset.row);
+        const field = el.dataset.field;
+        if (Number.isNaN(idx) || !field) return;
+        onKeyDown(e, idx, field);
+      });
+
+      container.addEventListener('click', (e) => {
+        const delBtn = e.target.closest('[data-del]');
+        if (!delBtn) return;
+        const idx = Number(delBtn.dataset.del);
+        if (!Number.isNaN(idx)) deleteRow(idx);
+      });
+    }
+
+    // Initialize app
+    function showApp() {
+      loginScreen.classList.add('hidden');
+      appWrapper.classList.remove('hidden');
+      loginError.classList.add('hidden');
+    }
+
+    function showLogin() {
+      appWrapper.classList.add('hidden');
+      loginScreen.classList.remove('hidden');
+      loginPassword.value = '';
+      loginPassword.type = 'password';
+      togglePassword.textContent = 'Show';
+      togglePassword.setAttribute('aria-label', 'Show password');
+      loginError.classList.add('hidden');
+    }
+
+    function isAuthenticated() {
+      try {
+        return sessionStorage.getItem(AUTH_KEY) === '1';
+      } catch (err) {
+        return false;
+      }
+    }
+
+    togglePassword.addEventListener('click', () => {
+      const showing = loginPassword.type === 'text';
+      loginPassword.type = showing ? 'password' : 'text';
+      togglePassword.textContent = showing ? 'Show' : 'Hide';
+      togglePassword.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+      loginPassword.focus();
+    });
+
+    loginForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const mob = (loginMobile.value || '').trim();
+      const pwd = loginPassword.value || '';
+      if (mob === AUTH_MOBILE && pwd === AUTH_PASS) {
+        try {
+          sessionStorage.setItem(AUTH_KEY, '1');
+        } catch (err) {
+          console.warn('sessionStorage save failed:', err);
+        }
+        showApp();
+      } else {
+        loginError.classList.remove('hidden');
+      }
+    });
+
+    btnLogout.addEventListener('click', () => {
+      try {
+        sessionStorage.removeItem(AUTH_KEY);
+      } catch (err) {
+        console.warn('sessionStorage remove failed:', err);
+      }
+      showLogin();
+    });
+
+    populateDatalist();
+    loadRows();
+    render();
+    updateSummary();
+    bindContainerEvents(cardList);
+    bindContainerEvents(tableBody);
+
+    btnAdd.addEventListener('click', () => addRow(true));
+    btnClear.addEventListener('click', handleClear);
+    btnDl.addEventListener('click', downloadExcel);
+
+    if (isAuthenticated()) {
+      showApp();
+    } else {
+      showLogin();
+    }
+  </script>
+</body>
+</html>
